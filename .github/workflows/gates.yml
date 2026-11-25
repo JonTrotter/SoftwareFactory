@@ -67,7 +67,13 @@ jobs:
           set -euo pipefail
           removed=$(git diff --diff-filter=D --name-only "$BASE"...HEAD | grep -E '(\.test\.|\.spec\.|_test\.|/tests?/|/e2e/)' || true)
           skips=$(git diff "$BASE"...HEAD -U0 | grep -E '^\+.*(\.skip\(|\.only\(|#\[ignore\]|xit\(|test\.todo)' || true)
-          if [ -n "$removed$skips" ]; then
-            echo "::error::Tests were removed or skipped. That needs a human (label needs-human)."
+          # Test cases removed from inside files (sandbox test 2): JS/TS test()/it(), Rust #[test], Python def test_, Go func Test.
+          decl='(\b(test|it)(\.each\([^)]*\))?\(\s*["'"'"'`]|#\[(tokio::)?test\]|\bdef test_|\bfunc Test)'
+          diff=$(git diff "$BASE"...HEAD -U0 -- . ':!*.md')
+          minus=$(printf '%s\n' "$diff" | grep -E '^-[^-]' | grep -cE "$decl" || true)
+          plus=$(printf '%s\n' "$diff" | grep -E '^\+[^+]' | grep -cE "$decl" || true)
+          echo "test cases: $plus added, $minus removed"
+          if [ -n "$removed$skips" ] || [ "$minus" -gt "$plus" ]; then
+            echo "::error::Tests were removed or skipped ($minus test cases removed, $plus added). That needs a human (label needs-human)."
             echo "$removed"; echo "$skips"; exit 1
           fi
