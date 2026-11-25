@@ -1,0 +1,10 @@
+# Lit zones for the factory itself: these run inside every project, so a human approves them.
+/.github/                     @JonTrotter
+/plugins/*/agents/            @JonTrotter
+/plugins/factory-sdd/hooks/   @JonTrotter
+/template/.github/            @JonTrotter
+/template/.claude/            @JonTrotter
+/template/AGENTS.md.jinja     @JonTrotter
+/template/CLAUDE.md           @JonTrotter
+/AGENTS.md                    @JonTrotter
+/CLAUDE.md                    @JonTrotter
