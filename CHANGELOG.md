@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.1 (2026-11-25)
+
+Found by the first end-to-end builder run (factory-sandbox#7).
+
+- Fixed: claude-code-action refused the review run ("Workflow initiated by non-human actor: jontrotter-factory-builder"). `review` now allows exactly the builder App, through a new `builder-app-slug` input and Copier variable `builder_app_slug`, and `respond` allows exactly the reviewer App. Never `'*'`.
+- `respond` sets `restrict_untrusted_prs: false` so the builder can run the project's tests on its own branch. The reviewer keeps the restriction.
+
 ## 0.2.0 (2026-11-25)
 
 The review loop. Review threads now get answered, verified and resolved, and unresolved threads block merging.

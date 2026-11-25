@@ -81,6 +81,7 @@ jobs:
           # Round N's summary is review N; the builder may answer reviews 1..MAX.
           [ "$rounds" -le "$MAX" ] || { echo "Round limit reached; review.yml hands off to a human."; go=false; }
           echo "go=$go" >> "$GITHUB_OUTPUT"; echo "head=$head" >> "$GITHUB_OUTPUT"
+          echo "reviewer-slug=${REVIEWER%"[bot]"}" >> "$GITHUB_OUTPUT"
       - if: steps.pr.outputs.go == 'true'
         uses: actions/checkout@v5
         with:
@@ -114,6 +115,11 @@ jobs:
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           github_token: ${{ steps.app.outputs.token }}
+          # The reviewer bot's comment starts this run, so allow exactly that bot, never '*'.
+          allowed_bots: ${{ steps.pr.outputs.reviewer-slug }}
+          # The builder must run the project's tests to fix findings test-first. The preflight step has
+          # already confirmed this is the builder's own same-repo factory/* branch.
+          restrict_untrusted_prs: "false"
           plugin_marketplaces: ${{ runner.temp }}/factory
           plugins: |
             factory-core@software-factory

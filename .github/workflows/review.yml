@@ -16,6 +16,10 @@ on:
         description: Factory tag or SHA whose plugins to load (match the version the project pins)
         type: string
         default: main
+      builder-app-slug:
+        description: The builder App's slug. Its PRs are the ones reviewed, so it's the one bot allowed to trigger review.
+        type: string
+        default: ""
       max-rounds:
         description: Fix rounds the builder gets before a human takes over (must match respond.yml)
         type: number
@@ -81,6 +85,10 @@ jobs:
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           github_token: ${{ steps.app.outputs.token }}
+          # claude-code-action refuses bot-initiated runs by default (sandbox test 4: "Workflow initiated by
+          # non-human actor"). Allow exactly the builder App, never '*'. restrict_untrusted_prs stays on:
+          # the reviewer never runs code from the PR checkout.
+          allowed_bots: ${{ inputs.builder-app-slug }}
           plugin_marketplaces: ${{ runner.temp }}/factory
           plugins: factory-sdd@software-factory
           claude_args: >-
