@@ -9,6 +9,10 @@ name: factory-build
 on:
   workflow_call:
     inputs:
+      factory-ref:
+        description: Factory tag or SHA whose plugins to load (match the version the project pins)
+        type: string
+        default: main
       max-budget-usd:
         type: string
         default: "5"
@@ -32,7 +36,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           persist-credentials: false
       - id: change
@@ -54,13 +58,32 @@ jobs:
           permission-contents: write
           permission-pull-requests: write
           permission-issues: write
+      # The factory marketplace is private and claude-code-action's clone has no credentials,
+      # so check it out at the pinned ref with a read-only token and load the plugins locally.
+      - id: factory-token
+        uses: actions/create-github-app-token@v2
+        with:
+          app-id: ${{ secrets.BUILDER_APP_ID }}
+          private-key: ${{ secrets.BUILDER_APP_PRIVATE_KEY }}
+          owner: JonTrotter
+          repositories: SoftwareFactory
+          permission-contents: read
+      - uses: actions/checkout@v5
+        with:
+          repository: JonTrotter/SoftwareFactory
+          ref: ${{ inputs.factory-ref }}
+          token: ${{ steps.factory-token.outputs.token }}
+          path: .factory
+          persist-credentials: false
+      - name: Move the factory out of the project workspace
+        run: mv .factory "$RUNNER_TEMP/factory"
       - uses: anthropics/claude-code-action@v1
         env:
           FACTORY_ROLE: builder   # turns on the gated-path guard hook
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           github_token: ${{ steps.app.outputs.token }}
-          plugin_marketplaces: https://github.com/JonTrotter/SoftwareFactory.git
+          plugin_marketplaces: ${{ runner.temp }}/factory
           plugins: |
             factory-core@software-factory
             factory-sdd@software-factory

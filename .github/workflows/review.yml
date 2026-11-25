@@ -8,6 +8,11 @@ name: factory-review
 
 on:
   workflow_call:
+    inputs:
+      factory-ref:
+        description: Factory tag or SHA whose plugins to load (match the version the project pins)
+        type: string
+        default: main
     secrets:
       CLAUDE_CODE_OAUTH_TOKEN:
         required: true
@@ -27,7 +32,7 @@ jobs:
       group: factory-review-${{ github.event.pull_request.number }}
       cancel-in-progress: true
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           persist-credentials: false
       - id: app
@@ -37,13 +42,32 @@ jobs:
           private-key: ${{ secrets.REVIEWER_APP_PRIVATE_KEY }}
           permission-contents: read
           permission-pull-requests: write
+      # The factory marketplace is private and claude-code-action's clone has no credentials,
+      # so check it out at the pinned ref with a read-only token and load the plugins locally.
+      - id: factory-token
+        uses: actions/create-github-app-token@v2
+        with:
+          app-id: ${{ secrets.REVIEWER_APP_ID }}
+          private-key: ${{ secrets.REVIEWER_APP_PRIVATE_KEY }}
+          owner: JonTrotter
+          repositories: SoftwareFactory
+          permission-contents: read
+      - uses: actions/checkout@v5
+        with:
+          repository: JonTrotter/SoftwareFactory
+          ref: ${{ inputs.factory-ref }}
+          token: ${{ steps.factory-token.outputs.token }}
+          path: .factory
+          persist-credentials: false
+      - name: Move the factory out of the project workspace
+        run: mv .factory "$RUNNER_TEMP/factory"
       - uses: anthropics/claude-code-action@v1
         env:
           FACTORY_ROLE: reviewer
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           github_token: ${{ steps.app.outputs.token }}
-          plugin_marketplaces: https://github.com/JonTrotter/SoftwareFactory.git
+          plugin_marketplaces: ${{ runner.temp }}/factory
           plugins: factory-sdd@software-factory
           claude_args: >-
             --model sonnet

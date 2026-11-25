@@ -26,7 +26,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           persist-credentials: false
       - id: factory-token
@@ -37,7 +37,7 @@ jobs:
           owner: JonTrotter
           repositories: SoftwareFactory
           permission-contents: read
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           repository: JonTrotter/SoftwareFactory
           ref: ${{ inputs.factory-ref }}
@@ -45,7 +45,7 @@ jobs:
           path: .factory
           sparse-checkout: plugins/factory-sdd/bin
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
       - run: node .factory/plugins/factory-sdd/bin/ac-trace.mjs .
@@ -56,7 +56,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           fetch-depth: 0
           persist-credentials: false
