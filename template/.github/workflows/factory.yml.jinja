@@ -5,6 +5,8 @@ on:
   pull_request:
   issues:
     types: [labeled]
+  issue_comment:
+    types: [created]
 
 permissions:
   contents: read
@@ -30,4 +32,11 @@ jobs:
     with:
       factory-ref: {% endraw %}{{ factory_version }}{% raw %}
     secrets: inherit
-{% endraw %}
+
+  respond:
+    if: github.event_name == 'issue_comment' && github.event.issue.pull_request
+    uses: JonTrotter/SoftwareFactory/.github/workflows/respond.yml@{% endraw %}{{ factory_version }}{% raw %}
+    with:
+      factory-ref: {% endraw %}{{ factory_version }}{% raw %}
+      reviewer-login: {% endraw %}{{ reviewer_app_slug }}{% raw %}[bot]
+    secrets: inherit{% endraw %}
