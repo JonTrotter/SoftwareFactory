@@ -1,0 +1,87 @@
+# One-time setup: agent identities and secrets
+
+This takes about 20 minutes and is done once per account. Do it signed in as **JonTrotter**. It gives the agents their own GitHub identities, so a human is always the independent approver (ADR-0001, Q167).
+
+You end up with:
+- two GitHub Apps, **builder** (writes branches and PRs) and **reviewer** (reads and comments)
+- one Claude token
+- five repository secrets per project
+
+## 1. Create the builder App
+
+1. Go to **Settings → Developer settings → GitHub Apps → New GitHub App**.
+2. Fill in:
+   - **GitHub App name:** `jontrotter-factory-builder`. Names are global, so add a suffix if it's taken.
+   - **Homepage URL:** `https://github.com/JonTrotter/SoftwareFactory`
+   - **Webhook:** untick **Active**. The workflows don't need webhooks.
+3. Under **Repository permissions**, set:
+   - **Contents:** Read and write
+   - **Pull requests:** Read and write
+   - **Issues:** Read and write
+   - **Metadata:** Read-only (set automatically)
+
+   Leave everything else at **No access**. In particular, **leave Workflows and Administration at No access**. Without Workflows, GitHub itself refuses any builder push that touches `.github/workflows/`.
+4. **Where can this GitHub App be installed?** Choose **Only on this account**.
+5. Click **Create GitHub App**.
+6. On the App's page:
+   - Note the **App ID**.
+   - Scroll to **Private keys** and click **Generate a private key**. A `.pem` file downloads.
+
+## 2. Create the reviewer App
+
+Same as step 1, with these differences:
+- **Name:** `jontrotter-factory-reviewer`
+- **Repository permissions:**
+  - **Contents:** Read-only
+  - **Pull requests:** Read and write (to post review comments)
+  - **Issues:** Read-only
+  - **Metadata:** Read-only
+
+Note its **App ID** and generate its private key.
+
+## 3. Install both Apps
+
+For each App, open its page and click **Install App → JonTrotter → Only select repositories**. Pick:
+- `human-help-desk`, and any other project the factory builds
+- `SoftwareFactory`, because the workflows read the private factory repo
+
+Known gap: the builder's Contents write permission also applies on SoftwareFactory. Main there is protected by the ruleset, so the builder can only open PRs. A separate read-only "factory-reader" App would close the gap later.
+
+## 4. Allow projects to call the factory's workflows
+
+In **SoftwareFactory → Settings → Actions → General → Access**, choose **Accessible from repositories owned by the user 'JonTrotter'**, then **Save**. Without this, a project's `uses: JonTrotter/SoftwareFactory/...` fails, because the factory repo is private.
+
+## 5. Create the Claude token
+
+In your own terminal, outside Claude Code (it opens a browser):
+
+```
+claude setup-token
+```
+
+Copy the token it prints. It uses your Claude subscription (Q169). Treat it like a password, and never paste it into an issue, a PR or a chat.
+
+## 6. Add the secrets to each project
+
+In **human-help-desk → Settings → Secrets and variables → Actions → New repository secret**, add:
+
+| Name | Value |
+|---|---|
+| `CLAUDE_CODE_OAUTH_TOKEN` | the token from step 5 |
+| `BUILDER_APP_ID` | the builder's App ID |
+| `BUILDER_APP_PRIVATE_KEY` | the full contents of the builder's `.pem`, including the BEGIN and END lines |
+| `REVIEWER_APP_ID` | the reviewer's App ID |
+| `REVIEWER_APP_PRIVATE_KEY` | the full contents of the reviewer's `.pem` |
+
+Then delete the downloaded `.pem` files, or move them somewhere safe. GitHub can generate new keys at any time.
+
+## 7. Tell Claude
+
+Say "apps are set up". Claude checks that the Apps are installed and the secret names exist; it can't read the values. It then runs the first test on a throwaway repo before HHD.
+
+## If something leaks
+
+- **An App key:** on the App's page, delete the key under **Private keys**, then generate a new one.
+- **The Claude token:** revoke it at claude.ai (Settings → Claude Code), then run `claude setup-token` again.
+
+Deleting a repo secret doesn't revoke anything; revoke at the source.
