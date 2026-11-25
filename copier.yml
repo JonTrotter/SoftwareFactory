@@ -31,7 +31,7 @@ stack:
 factory_version:
   type: str
   help: Factory tag the project pins for reusable workflows
-  default: v0.1.0
+  default: v0.1.1
 intake_form_url:
   type: str
   help: claude.ai artifact URL of the intake form (blank to set up later)
