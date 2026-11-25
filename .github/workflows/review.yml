@@ -81,8 +81,9 @@ jobs:
 
             1. Re-check your open threads first. List the PR's review threads with `gh api graphql`. For each
                unresolved thread that ${{ steps.app.outputs.app-slug }}[bot] started, check the current code.
-               If the finding is fixed, reply "Verified in <short sha>" and resolve the thread with the
-               resolveReviewThread mutation. If it isn't fixed, reply saying what's still wrong and leave it open.
+               If the finding is fully fixed, reply starting exactly with "Verified in <short sha>". A later step
+               resolves those threads, so don't resolve anything yourself. If it isn't fully fixed, reply saying
+               what's still wrong, without starting with "Verified".
                If the author replied with a reason not to change, accept it only if it holds up against the
                spec and AGENTS.md. Never resolve a thread someone else started.
             2. Review the change against its folder in changes/. Post each new blocking or should-fix finding
@@ -90,6 +91,26 @@ jobs:
             3. Post one summary comment that starts with "## Review summary". List what you verified, what's
                still open, and anything new.
             Do not push, approve or merge.
+      # The model judges and this step acts: it resolves only threads the reviewer bot started and
+      # whose latest reply is the reviewer's own "Verified in <sha>". (Sandbox test 3a: the model
+      # replied "Verified" but never called the resolve mutation.)
+      - name: Resolve the threads the reviewer verified
+        if: always()
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          PR: ${{ github.event.pull_request.number }}
+          BOT: ${{ steps.app.outputs.app-slug }}
+        run: |
+          set -euo pipefail
+          owner=${GITHUB_REPOSITORY%/*}; repo=${GITHUB_REPOSITORY#*/}
+          ids=$(gh api graphql -f query='query($o:String!,$r:String!,$n:Int!){repository(owner:$o,name:$r){pullRequest(number:$n){reviewThreads(first:100){nodes{id isResolved first:comments(first:1){nodes{author{login}}} last:comments(last:1){nodes{author{login} body}}}}}}}' \
+            -f o="$owner" -f r="$repo" -F n="$PR" \
+            --jq ".data.repository.pullRequest.reviewThreads.nodes[] | select((.isResolved | not) and .first.nodes[0].author.login == \"$BOT\" and .last.nodes[0].author.login == \"$BOT\" and (.last.nodes[0].body | startswith(\"Verified in\"))) | .id")
+          for id in $ids; do
+            gh api graphql -f query='mutation($id:ID!){resolveReviewThread(input:{threadId:$id}){thread{isResolved}}}' -f id="$id" --jq '.data.resolveReviewThread.thread.isResolved' >/dev/null
+            echo "resolved $id"
+          done
+          echo "resolved $(printf '%s' "$ids" | grep -c . || true) verified thread(s)"
       - name: Hand off to a human after two fix rounds
         if: always()
         env:
