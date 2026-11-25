@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.2.0 (2026-11-25)
+
+The review loop. Review threads now get answered, verified and resolved, and unresolved threads block merging.
+
+- **respond** (new workflow): the reviewer's summary on a `factory/*` PR triggers the builder, which fixes each finding test-first or replies with a reason, pushes, and replies in every thread. It never resolves threads.
+- **review**: the reviewer re-checks its own open threads first and replies `Verified in <sha>` when a finding is fixed. Its summary comment now starts `## Review summary`.
+- **settle** (new job in review, no AI): resolves only threads the reviewer bot started whose latest reply is its own `Verified in`, using the builder App's token, because `resolveReviewThread` needs contents:write. After `max-rounds` fix rounds (default 3) with threads still open, it labels the PR `needs-human`.
+- **One round limit:** `max-rounds` (default 3) drives both respond and settle, and it's set per project by the new Copier variable `review_max_rounds`.
+- **Template:** an `issue_comment` trigger and a `respond` job, plus the new Copier variable `reviewer_app_slug`.
+- **Rulesets** (repo settings, not code): `required_review_thread_resolution` is on, and SoftwareFactory's `v*` release tags are immutable.
+- **Known gap:** `ac-trace` only reads living specs, so criteria that exist only in a change folder aren't enforced yet.
+
 ## 0.1.1 (2026-11-25)
 
 Found by the sandbox tests (factory-sandbox #1 and #2).
