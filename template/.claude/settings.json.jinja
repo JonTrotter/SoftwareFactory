@@ -1,0 +1,12 @@
+{
+  "extraKnownMarketplaces": {
+    "software-factory": {
+      "source": { "source": "github", "repo": "JonTrotter/SoftwareFactory", "ref": "{{ factory_version }}" }
+    }
+  },
+  "enabledPlugins": {
+    "factory-core@software-factory": true,
+    "factory-sdd@software-factory": true{% if stack == 'rust-react' %},
+    "factory-stack-rust-react@software-factory": true{% endif %}
+  }
+}

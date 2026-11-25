@@ -1,0 +1,9 @@
+# Lit zones: a human must approve these. Pair with a ruleset that requires code-owner review
+# and gives the agent Apps no bypass.
+/infra/        @{{ human_approver }}
+/.github/      @{{ human_approver }}
+/.claude/      @{{ human_approver }}
+/agents/       @{{ human_approver }}
+AGENTS.md      @{{ human_approver }}
+CLAUDE.md      @{{ human_approver }}
+/factory.json  @{{ human_approver }}
