@@ -1,0 +1,57 @@
+# Deterministic gates every project PR must pass. No LLM, no secrets.
+# DRAFT (needs-human): not yet run against a real project.
+name: factory-gates
+
+on:
+  workflow_call:
+    inputs:
+      factory-ref:
+        description: Factory tag or SHA to run the checks from (match the version the project pins)
+        type: string
+        default: main
+
+permissions:
+  contents: read
+
+jobs:
+  ac-trace:
+    name: Acceptance criteria traced to tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: JonTrotter/SoftwareFactory
+          ref: ${{ inputs.factory-ref }}
+          path: .factory
+          sparse-checkout: plugins/factory-sdd/bin
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node .factory/plugins/factory-sdd/bin/ac-trace.mjs .
+
+  test-integrity:
+    name: No tests deleted or skipped
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Flag removed tests and new skips
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+          removed=$(git diff --diff-filter=D --name-only "$BASE"...HEAD | grep -E '(\.test\.|\.spec\.|_test\.|/tests?/|/e2e/)' || true)
+          skips=$(git diff "$BASE"...HEAD -U0 | grep -E '^\+.*(\.skip\(|\.only\(|#\[ignore\]|xit\(|test\.todo)' || true)
+          if [ -n "$removed$skips" ]; then
+            echo "::error::Tests were removed or skipped. That needs a human (label needs-human)."
+            echo "$removed"; echo "$skips"; exit 1
+          fi

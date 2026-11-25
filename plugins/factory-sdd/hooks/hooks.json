@@ -1,0 +1,13 @@
+{
+  "description": "Blocks agent edits to the project's human-gated paths (factory.json → gatedPaths). Enforced only when FACTORY_ROLE is set, i.e. in factory agent runs; interactive sessions with the owner are not blocked. GitHub rulesets and CODEOWNERS remain the real gate.",
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Edit|Write|MultiEdit|NotebookEdit",
+        "hooks": [
+          { "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/guard-gated-paths.mjs\"" }
+        ]
+      }
+    ]
+  }
+}
