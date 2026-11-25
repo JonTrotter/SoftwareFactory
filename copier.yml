@@ -31,11 +31,15 @@ stack:
 factory_version:
   type: str
   help: Factory tag the project pins for reusable workflows
-  default: v0.1.1
+  default: v0.2.0
 reviewer_app_slug:
   type: str
   help: Slug of the reviewer GitHub App (its bot login is <slug>[bot])
   default: jontrotter-factory-reviewer
+review_max_rounds:
+  type: int
+  help: Fix rounds the builder gets on review findings before a human takes over
+  default: 3
 intake_form_url:
   type: str
   help: claude.ai artifact URL of the intake form (blank to set up later)

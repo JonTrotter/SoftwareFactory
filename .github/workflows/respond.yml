@@ -1,6 +1,6 @@
 # The builder answers the reviewer: it fixes findings on its own PR, replies in each thread, and pushes.
 # The push re-triggers review, and the reviewer verifies and resolves the threads (the builder never resolves them).
-# It stops after two rounds; review.yml then labels the PR needs-human.
+# It stops after max-rounds rounds (default 3); review.yml's settle job then labels the PR needs-human.
 #
 # A project calls this on `issue_comment: created`. It only runs for the reviewer bot's
 # "## Review summary" comment on a same-repo PR from a factory/ branch.
@@ -17,8 +17,9 @@ on:
         type: string
         required: true
       max-rounds:
+        description: Fix rounds the builder gets before a human takes over (must match review.yml)
         type: number
-        default: 2
+        default: 3
       max-budget-usd:
         type: string
         default: "3"
