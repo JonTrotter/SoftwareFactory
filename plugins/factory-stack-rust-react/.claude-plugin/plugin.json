@@ -1,0 +1,6 @@
+{
+  "name": "factory-stack-rust-react",
+  "version": "0.1.0",
+  "description": "Stack pack: the Rust/Axum and React (Vite, Tailwind v4, shadcn) walking skeleton, and the DTCG design-token → CSS pipeline.",
+  "author": { "name": "Jon Trotter" }
+}

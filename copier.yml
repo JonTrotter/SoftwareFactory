@@ -1,0 +1,38 @@
+# Copier template for a project built by the Software Factory.
+#   copier copy gh:JonTrotter/SoftwareFactory <dir>      (new project)
+#   copier update                                         (pull later template changes)
+_subdirectory: template
+_min_copier_version: "9.0"
+_answers_file: .copier-answers.yml
+
+project_name:
+  type: str
+  help: Human-readable project name
+project_slug:
+  type: str
+  help: Repo / package slug
+  default: "{{ project_name | lower | replace(' ', '-') }}"
+description:
+  type: str
+  help: One-line pitch
+owner:
+  type: str
+  help: GitHub user or org that owns the repo and the agent Apps
+  default: JonTrotter
+human_approver:
+  type: str
+  help: GitHub handle that approves lit-zone (gated) changes
+  default: JonTrotter
+stack:
+  type: str
+  help: Stack pack to enable
+  choices: [rust-react, none]
+  default: rust-react
+factory_version:
+  type: str
+  help: Factory tag the project pins for reusable workflows
+  default: v0.1.0
+intake_form_url:
+  type: str
+  help: claude.ai artifact URL of the intake form (blank to set up later)
+  default: ""

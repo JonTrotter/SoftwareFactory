@@ -1,0 +1,25 @@
+{
+  "name": "software-factory",
+  "owner": { "name": "Jon Trotter" },
+  "metadata": {
+    "description": "A light software factory: spec-driven, agent-built, human-gated.",
+    "version": "0.1.0"
+  },
+  "plugins": [
+    {
+      "name": "factory-core",
+      "source": "./plugins/factory-core",
+      "description": "Process skills: intake rounds, decision log, research spikes, ADRs and the build journal."
+    },
+    {
+      "name": "factory-sdd",
+      "source": "./plugins/factory-sdd",
+      "description": "Spec-driven development: EARS specs and change folders, the builder, reviewer and security agents, and the gated-path guard."
+    },
+    {
+      "name": "factory-stack-rust-react",
+      "source": "./plugins/factory-stack-rust-react",
+      "description": "Stack pack: the Axum and React walking skeleton, and the DTCG design-token pipeline."
+    }
+  ]
+}

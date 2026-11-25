@@ -1,0 +1,6 @@
+{
+  "name": "factory-core",
+  "version": "0.1.0",
+  "description": "Process skills for the software factory: intake rounds, decision log, research spikes, ADRs and the build journal.",
+  "author": { "name": "Jon Trotter" }
+}

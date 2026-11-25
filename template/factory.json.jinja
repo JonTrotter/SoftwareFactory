@@ -1,0 +1,19 @@
+{
+  "project": "{{ project_slug }}",
+  "factoryVersion": "{{ factory_version }}",
+  "stack": "{{ stack }}",
+  "autonomy": "level-4-lit-zones",
+  "humanApprover": "{{ human_approver }}",
+  "intake": { "formUrl": "{{ intake_form_url }}" },
+  "gatedPaths": [
+    "infra/",
+    ".github/",
+    "CODEOWNERS",
+    "AGENTS.md",
+    "CLAUDE.md",
+    ".claude/",
+    "agents/",
+    "factory.json"
+  ],
+  "budgets": { "buildMaxUsdPerRun": 5, "reviewModel": "sonnet", "buildModel": "opus" }
+}
