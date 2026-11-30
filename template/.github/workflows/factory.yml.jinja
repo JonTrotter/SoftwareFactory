@@ -3,6 +3,11 @@ name: factory
 {% raw %}
 on:
   pull_request:
+  push:
+    branches: [main]      # main moved: merge it into conflicting PRs
+  schedule:
+    - cron: "41 */3 * * *"   # a backstop sweep for conflicts
+  workflow_dispatch:
   issues:
     types: [labeled]
   issue_comment:
@@ -41,5 +46,13 @@ jobs:
     with:
       factory-ref: {% endraw %}{{ factory_version }}{% raw %}
       reviewer-login: {% endraw %}{{ reviewer_app_slug }}{% raw %}[bot]
+      max-rounds: {% endraw %}{{ review_max_rounds }}{% raw %}
+    secrets: inherit
+
+  conflicts:
+    if: github.event_name == 'push' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    uses: JonTrotter/SoftwareFactory/.github/workflows/resolve-conflicts.yml@{% endraw %}{{ factory_version }}{% raw %}
+    with:
+      factory-ref: {% endraw %}{{ factory_version }}{% raw %}
       max-rounds: {% endraw %}{{ review_max_rounds }}{% raw %}
     secrets: inherit{% endraw %}

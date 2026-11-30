@@ -2,25 +2,39 @@
 # merge themselves once green, and gated ones (workflows, agents, hooks, agent instructions) wait for
 # Jon. It calls its own reusable workflows at the PR's head commit, so a change is tested by itself.
 # There's no builder or respond step here, because the factory isn't built from change folders.
+# Conflicting PRs get main merged in when main moves (resolve-conflicts).
 name: factory
 
 on:
   pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "41 */3 * * *"
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
   gates:
+    if: github.event_name == 'pull_request'
     uses: ./.github/workflows/gates.yml
     with:
       factory-ref: ${{ github.event.pull_request.head.sha }}
     secrets: inherit
 
   review:
-    if: github.event.pull_request.head.repo.full_name == github.repository
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
     uses: ./.github/workflows/review.yml
     with:
       factory-ref: ${{ github.event.pull_request.head.sha }}
       builder-app-slug: jontrotter-factory-builder
+    secrets: inherit
+
+  conflicts:
+    if: github.event_name != 'pull_request'
+    uses: ./.github/workflows/resolve-conflicts.yml
+    with:
+      factory-ref: main
     secrets: inherit
