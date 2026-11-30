@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.2 (2026-11-30)
+
+The second end-to-end run (factory-sandbox#13 → #14) went from issue to merged with no human: the builder built it, the reviewer passed it, and the builder App auto-merged it. Its build issue stayed open, though.
+
+- Fixed: the builder's PR body starts with `Closes #<issue>`, so the build issue closes on merge (the builder agent and `build.yml`).
+
 ## 0.3.1 (2026-11-30)
 
 Jon: "have the factory auto merge anything that does not need me."
