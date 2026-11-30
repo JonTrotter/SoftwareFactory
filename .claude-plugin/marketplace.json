@@ -3,7 +3,7 @@
   "owner": { "name": "Jon Trotter" },
   "metadata": {
     "description": "A light software factory: spec-driven, agent-built, human-gated.",
-    "version": "0.2.2"
+    "version": "0.3.0"
   },
   "plugins": [
     {
