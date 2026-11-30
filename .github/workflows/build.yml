@@ -100,6 +100,7 @@ jobs:
             --model opus
             --max-turns 120
             --max-budget-usd ${{ inputs.max-budget-usd }}
+            --allowedTools "Read,Edit,Write,Glob,Grep,Bash"
           prompt: |
             Act as the factory-sdd `builder` agent. Implement change ${{ steps.change.outputs.id }}
             from ${{ steps.change.outputs.dir }}, test-first, following AGENTS.md. Work on a new branch
@@ -111,6 +112,16 @@ jobs:
       # A run can end "successfully" without a PR, for example when the builder stopped to explain a blocker
       # (human-help-desk#12 ran 32 turns and pushed nothing). Never let that pass silently: post the builder's
       # final message on the issue, and fail the job.
+      # Name every denied tool, so a run that silently couldn't edit or push is visible (human-help-desk#17).
+      - name: Log denied tool names (names only, never arguments)
+        if: always() && steps.builder.outputs.execution_file != ''
+        env:
+          EXEC: ${{ steps.builder.outputs.execution_file }}
+        run: |
+          n=$(jq '[.[]? | select(.type == "result") | .permission_denials[]?] | length' "$EXEC" 2>/dev/null || echo 0)
+          jq -r '.[]? | select(.type == "result") | .permission_denials[]? |
+            .tool_name + " " + ((.tool_input.file_path // ((.tool_input.command // "") | split(" ")[0:2] | join(" "))) | tostring)'             "$EXEC" 2>/dev/null | sort | uniq -c | sed 's/^/denied: /' || true
+          if [ "${n:-0}" -gt 0 ]; then echo "::warning::The builder had $n tool call(s) denied"; fi
       - name: Check a PR exists, or report why not
         if: always()
         env:
