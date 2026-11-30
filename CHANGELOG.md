@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.3 (2026-11-30)
+
+- **Fixed: the builder couldn't edit or push in `fix-checks`.** On `workflow_run` events, `claude-code-action` runs in automation mode, which grants no edit or git tools by default. The builder made 13 turns on human-help-desk#17 with 6–7 tool calls denied and pushed nothing. `fix-checks`, `respond` and `build` now pass `--allowedTools "Read,Edit,Write,Glob,Grep,Bash"` explicitly. The gated-path hook (`FACTORY_ROLE=builder`) and the builder App's missing Workflows permission still bound what it can change.
+- Each builder job now logs denied tool names (never arguments) and warns when any call was denied, as the reviewer job already does.
+
 ## 0.4.2 (2026-11-30)
 
 Found by the live v0.4 tests in factory-sandbox.
