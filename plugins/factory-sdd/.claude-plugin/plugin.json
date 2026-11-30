@@ -1,6 +1,6 @@
 {
   "name": "factory-sdd",
-  "version": "0.4.1",
+  "version": "0.4.2",
   "description": "Spec-driven development for the software factory: EARS specs, change folders, role agents, the gated-path guard and the AC trace check.",
   "author": { "name": "Jon Trotter" }
 }

@@ -77,6 +77,12 @@ jobs:
           persist-credentials: false
       - name: Move the factory out of the project workspace
         run: mv .factory "$RUNNER_TEMP/factory"
+      # Commit as the builder App, not claude[bot] or github-actions[bot] (factory-sandbox#17).
+      - id: who
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          SLUG: ${{ steps.app.outputs.app-slug }}
+        run: echo "id=$(gh api "users/${SLUG}%5Bbot%5D" --jq .id)" >> "$GITHUB_OUTPUT"
       - id: builder
         uses: anthropics/claude-code-action@v1
         env:
@@ -84,6 +90,8 @@ jobs:
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           github_token: ${{ steps.app.outputs.token }}
+          bot_id: ${{ steps.who.outputs.id }}
+          bot_name: ${{ steps.app.outputs.app-slug }}[bot]
           plugin_marketplaces: ${{ runner.temp }}/factory
           plugins: |
             factory-core@software-factory

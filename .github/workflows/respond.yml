@@ -107,6 +107,13 @@ jobs:
           persist-credentials: false
       - if: steps.pr.outputs.go == 'true'
         run: mv .factory "$RUNNER_TEMP/factory"
+      # Commit as the builder App, not claude[bot] or github-actions[bot] (factory-sandbox#17).
+      - id: who
+        if: steps.pr.outputs.go == 'true'
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          SLUG: ${{ steps.app.outputs.app-slug }}
+        run: echo "id=$(gh api "users/${SLUG}%5Bbot%5D" --jq .id)" >> "$GITHUB_OUTPUT"
       - if: steps.pr.outputs.go == 'true'
         uses: anthropics/claude-code-action@v1
         env:
@@ -115,6 +122,8 @@ jobs:
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           github_token: ${{ steps.app.outputs.token }}
+          bot_id: ${{ steps.who.outputs.id }}
+          bot_name: ${{ steps.app.outputs.app-slug }}[bot]
           # The reviewer bot's comment starts this run, so allow exactly that bot, never '*'.
           allowed_bots: ${{ steps.pr.outputs.reviewer-slug }}
           # The builder must run the project's tests to fix findings test-first. The preflight step has

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.4.2 (2026-11-30)
+
+Found by the live v0.4 tests in factory-sandbox.
+
+- **Fixed: repeated handoff comments.** Once `resolve-conflicts` has handed a commit to a human, it stays quiet about that commit. Before, every push to `main` and every 3-hourly sweep posted the handoff again (factory-sandbox#19). A new push to the PR branch makes it eligible again. Handoffs no longer count as resolution rounds.
+- **Fixed: commit identity.** Builder commits from `build`, `respond` and `fix-checks` are now authored as the builder App (`<slug>[bot]`), not `claude[bot]` or `github-actions[bot]`. This uses `claude-code-action`'s `bot_id` and `bot_name` inputs.
+- **Fixed: `fix-checks` refused builder-triggered runs.** The failing CI run usually comes from the builder's own push, and `claude-code-action` rejected it with "Workflow initiated by non-human actor" (human-help-desk#17). `fix-checks` now allows exactly the builder App's bot.
+- **Proven live:** `fix-checks` repaired a broken refactor on its own (factory-sandbox#17). It read the failed log, restored the edge-hyphen trim without touching the tests, and the PR merged itself.
+
 ## 0.4.1 (2026-11-30)
 
 Found by the first live v0.4.0 tests in factory-sandbox.
