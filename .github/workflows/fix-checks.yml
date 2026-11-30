@@ -77,11 +77,13 @@ jobs:
           echo "number=$num" >> "$GITHUB_OUTPUT"; echo "head=$HEAD" >> "$GITHUB_OUTPUT"
           [ "$(jq -r .headRefOid <<<"$pr")" = "$SHA" ] || { echo "Run is for an older commit; skipping."; go=false; }
           [ "$(jq -r '[.labels[].name] | index("needs-human") == null' <<<"$pr")" = true ] || { echo "Already handed to a human; skipping."; go=false; }
-          # Only fix jobs whose code the builder owns. A failing review/respond/build/settle job is
-          # factory infrastructure, which a human looks at.
+          # Only fix jobs whose code the builder owns. The factory's own AI jobs (review, settle, respond,
+          # build) are infrastructure, which a human looks at. Gates stay in: ac-trace is the builder's to fix.
+          # Job names come from workflow files on the PR branch, so they're untrusted. Keep only plain names,
+          # so nothing can break out of $GITHUB_OUTPUT or the prompt's markers.
           failed=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN/jobs" --paginate \
             --jq '.jobs[] | select(.conclusion == "failure") | .name' \
-            | grep -Ev '^(review|respond|build|settle|fix)( |$|/)|^(review|respond|build) / ' || true)
+            | grep -Ev '^(review|respond|build|fix-checks) / ' | grep -E '^[A-Za-z0-9 _./(),:-]{1,100}$' || true)
           [ -n "$failed" ] || { echo "Only factory-infrastructure jobs failed; skipping."; go=false; }
           comments=$(gh api "repos/$GITHUB_REPOSITORY/issues/$num/comments" --paginate --jq '[.[] | select(.body | startswith("'"$marker"'"))]' | jq -s 'add // []')
           [ "$(jq --arg s "$SHA" '[.[] | select(.body | contains("sha=" + $s))] | length' <<<"$comments")" = 0 ] \
@@ -98,7 +100,8 @@ jobs:
             n=$((rounds + 1))
             gh pr comment "$num" --repo "$GITHUB_REPOSITORY" --body "$(printf '%s sha=%s round=%s -->\n**Check fix round %s of %s.** The builder is fixing failing checks from run %s:\n\n%s' \
               "$marker" "$SHA" "$n" "$n" "$MAX" "$RUN" "$(echo "$failed" | sed 's/^/- /')")"
-            { echo "failed<<EOF"; echo "$failed"; echo "EOF"; } >> "$GITHUB_OUTPUT"
+            d="EOF_$(openssl rand -hex 16)"
+            { echo "failed<<$d"; echo "$failed"; echo "$d"; } >> "$GITHUB_OUTPUT"
           fi
           echo "go=$go" >> "$GITHUB_OUTPUT"
       - if: steps.pr.outputs.go == 'true'
