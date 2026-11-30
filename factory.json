@@ -15,5 +15,9 @@
     "CLAUDE.md",
     "CODEOWNERS",
     "factory.json"
+  ],
+  "securityPaths": [
+    ".github/workflows/",
+    "plugins/factory-sdd/hooks/"
   ]
 }

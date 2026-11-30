@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.5.0 (2026-11-30)
+
+- **The security reviewer runs.** The `security-reviewer` agent has existed since v0.1, but no workflow called it, so human-help-desk#24, the site's first unauthenticated write endpoint, got only the general review. Now `review.yml` checks whether a PR touches a trust boundary: a changed spec with `trust-boundary: true`, or a changed file matching the new `securityPaths` in `factory.json`, read from the base branch.
+  - When it does, the security reviewer runs first (Opus, read-only). It posts high and medium findings as inline threads starting with `**Security (…):**`, then a `## Security review` comment with a STRIDE table and a verdict.
+  - The regular reviewer then verifies those threads like its own, and the respond loop answers them.
+  - A trust-boundary PR with no security summary fails, rather than passing silently.
+- `factory.json` has a new `securityPaths` list. The template defaults it to `infra/` and `.github/workflows/`.
+- The review job timeout goes from 15 to 30 minutes, to allow for both passes.
+
 ## 0.4.3 (2026-11-30)
 
 - **Fixed: the builder couldn't edit or push in `fix-checks`.** On `workflow_run` events, `claude-code-action` runs in automation mode, which grants no edit or git tools by default. The builder made 13 turns on human-help-desk#17 with 6–7 tool calls denied and pushed nothing. `fix-checks`, `respond` and `build` now pass `--allowedTools "Read,Edit,Write,Glob,Grep,Bash"` explicitly. The gated-path hook (`FACTORY_ROLE=builder`) and the builder App's missing Workflows permission still bound what it can change.
