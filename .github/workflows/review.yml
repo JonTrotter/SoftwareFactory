@@ -57,7 +57,7 @@ jobs:
         with:
           persist-credentials: false
       - id: app
-        uses: actions/create-github-app-token@v2
+        uses: actions/create-github-app-token@v3
         with:
           app-id: ${{ secrets.REVIEWER_APP_ID }}
           private-key: ${{ secrets.REVIEWER_APP_PRIVATE_KEY }}
@@ -66,7 +66,7 @@ jobs:
       # The factory marketplace is private and claude-code-action's clone has no credentials,
       # so check it out at the pinned ref with a read-only token and load the plugins locally.
       - id: factory-token
-        uses: actions/create-github-app-token@v2
+        uses: actions/create-github-app-token@v3
         with:
           app-id: ${{ secrets.REVIEWER_APP_ID }}
           private-key: ${{ secrets.REVIEWER_APP_PRIVATE_KEY }}
@@ -159,7 +159,7 @@ jobs:
       cancel-in-progress: false
     steps:
       - id: app
-        uses: actions/create-github-app-token@v2
+        uses: actions/create-github-app-token@v3
         with:
           app-id: ${{ secrets.BUILDER_APP_ID }}
           private-key: ${{ secrets.BUILDER_APP_PRIVATE_KEY }}

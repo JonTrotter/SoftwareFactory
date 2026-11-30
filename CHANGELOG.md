@@ -10,6 +10,7 @@ The builder now fixes failing checks on its own PRs, as well as answering review
   - The factory's own AI jobs (review, respond, build) are left to a human.
 - It gets up to `max-rounds` rounds (default 3), counted by a marker comment per round. One round runs per commit, even when CI and the gates both fail on it. After the last round, it labels the PR `needs-human` and lists what's still failing.
 - Template: a new `factory-fix.yml` caller (`workflow_run`) and a new Copier question, `ci_workflow_names` (default `ci`).
+- `actions/create-github-app-token` v2 → v3 (Node 24), which ends the Node 20 deprecation warnings. Its only breaking change is in proxy handling, which the factory doesn't use.
 - Upgrading: `copier update --vcs-ref v0.4.0`. The new caller is a `.github/` file, so the update PR is gated.
 
 ## 0.3.4 (2026-11-30)
