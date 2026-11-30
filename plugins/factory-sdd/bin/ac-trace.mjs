@@ -8,7 +8,9 @@ import { join, relative, extname } from "node:path";
 const root = process.argv[2] || process.cwd();
 const SKIP = new Set(["node_modules", "target", "dist", ".git", "changes", "docs", "design"]);
 const AC_DEF = /\*\*(AC-\d+-\d+)\*\*/g;
-const AC_REF = /AC-\d+-\d+/g;
+// Tests may write the ID as AC-001-1, or ac_001_1 where identifiers can't contain hyphens (Rust, Python).
+// No \b: "_" is a word character, so \b would miss test_ac_001_1. Exclude only a preceding letter or digit.
+const AC_REF = /(?<![A-Za-z0-9])AC[-_](\d+)[-_](\d+)/gi;
 const STATUS = /^status:\s*(\w+)/m;
 const TEST_FILE = /(\.test\.|\.spec\.|_test\.|[\\/]tests?[\\/]|[\\/]e2e[\\/])/;
 const CODE_EXT = new Set([".rs", ".ts", ".tsx", ".js", ".mjs", ".py", ".go"]);
@@ -41,7 +43,7 @@ for (const f of walk(root)) {
   const text = readFileSync(f, "utf8");
   // Rust unit tests live in src/ under #[cfg(test)]; count those files too.
   if (!TEST_FILE.test(f) && !(extname(f) === ".rs" && text.includes("#[cfg(test)]"))) continue;
-  for (const m of text.matchAll(AC_REF)) referenced.add(m[0]);
+  for (const m of text.matchAll(AC_REF)) referenced.add(`AC-${m[1]}-${m[2]}`);
 }
 
 const missing = [...required].filter(([id]) => !referenced.has(id));

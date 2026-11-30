@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.4 (2026-11-30)
+
+Found by Human Help Desk's first factory-built feature (human-help-desk#5).
+
+- Fixed: `ac-trace` also recognizes `ac_001_1` (any case, underscores), because Rust and Python test names can't contain hyphens. The builder named its Rust tests `ac_001_1_…`, which is correct, and the gate counted only 10 of the 15 criteria. With this fix, #5 traces 15 of 15.
+
 ## 0.3.3 (2026-11-30)
 
 - Template: `AGENTS.md`, `CLAUDE.md`, the decision log, the build journal and `specs/_template.md` belong to the project once created. `copier` writes them once and never overwrites them, so adopting the factory in an existing repo (Human Help Desk) keeps its own versions.
