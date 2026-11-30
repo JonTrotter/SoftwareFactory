@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.4.0 (2026-11-30)
+
+The builder now fixes failing checks on its own PRs, as well as answering review threads. It learned this from Human Help Desk's first feature (human-help-desk#5), which sat red until a human looked at it.
+
+- New reusable workflow `fix-checks.yml`. It runs when a project's CI workflow or `factory` workflow fails on a same-repo `factory/*` PR at its current head commit.
+  - The builder reads the failed logs and fixes the code, never the check. It fixes `ac-trace` failures by adding or renaming tests.
+  - If the fault is in a gate, in infrastructure or in a gated path, it explains on the PR and stops.
+  - The factory's own AI jobs (review, respond, build) are left to a human.
+- It gets up to `max-rounds` rounds (default 3), counted by a marker comment per round. One round runs per commit, even when CI and the gates both fail on it. After the last round, it labels the PR `needs-human` and lists what's still failing.
+- Template: a new `factory-fix.yml` caller (`workflow_run`) and a new Copier question, `ci_workflow_names` (default `ci`).
+- Upgrading: `copier update --vcs-ref v0.4.0`. The new caller is a `.github/` file, so the update PR is gated.
+
 ## 0.3.4 (2026-11-30)
 
 Found by Human Help Desk's first factory-built feature (human-help-desk#5).
