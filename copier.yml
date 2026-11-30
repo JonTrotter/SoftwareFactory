@@ -4,6 +4,13 @@
 _subdirectory: template
 _min_copier_version: "9.0"
 _answers_file: .copier-answers.yml
+# Project-owned after creation: written once, never overwritten by copier copy into an existing repo or by copier update.
+_skip_if_exists:
+  - AGENTS.md
+  - CLAUDE.md
+  - docs/discovery/decision-log.md
+  - docs/build-journal.md
+  - specs/_template.md
 
 project_name:
   type: str
@@ -31,7 +38,7 @@ stack:
 factory_version:
   type: str
   help: Factory tag the project pins for reusable workflows
-  default: v0.3.2
+  default: v0.3.3
 builder_app_slug:
   type: str
   help: Slug of the builder GitHub App (the only bot allowed to trigger review)

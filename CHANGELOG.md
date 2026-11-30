@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.3 (2026-11-30)
+
+- Template: `AGENTS.md`, `CLAUDE.md`, the decision log, the build journal and `specs/_template.md` belong to the project once created. `copier` writes them once and never overwrites them, so adopting the factory in an existing repo (Human Help Desk) keeps its own versions.
+
 ## 0.3.2 (2026-11-30)
 
 The second end-to-end run (factory-sandbox#13 → #14) went from issue to merged with no human: the builder built it, the reviewer passed it, and the builder App auto-merged it. Its build issue stayed open, though.
