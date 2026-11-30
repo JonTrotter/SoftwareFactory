@@ -4,7 +4,7 @@
 
 Found by sandbox PR #8: the review job went green while the reviewer posted nothing. It hit 5 permission denials and had no reliable way to post a summary.
 
-- Fixed: the reviewer writes its summary to `$RUNNER_TEMP/review-summary.md` (its only write permission), and a plain step posts it with the reviewer's token. **If there is no summary, the job fails.** A missing review can no longer pass silently.
+- Fixed: the reviewer writes its summary to `.review-summary.md` in the workspace (its only write permission; it never commits), and may run the read-only `gh pr view` and `gh pr diff`, and a plain step posts it with the reviewer's token. **If there is no summary, the job fails.** A missing review can no longer pass silently.
 - New: denied tool names, never their arguments, are logged after each review, so silent denials are visible.
 
 ## 0.2.1 (2026-11-25)
