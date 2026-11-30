@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.4.0 (2026-11-30)
+
+The builder now fixes failing checks on its own PRs, as well as answering review threads. It learned this from Human Help Desk's first feature (human-help-desk#5), which sat red until a human looked at it.
+
+- New reusable workflow `fix-checks.yml`. It runs when a project's CI workflow or `factory` workflow fails on a same-repo `factory/*` PR at its current head commit.
+  - The builder reads the failed logs and fixes the code, never the check. It fixes `ac-trace` failures by adding or renaming tests.
+  - If the fault is in a gate, in infrastructure or in a gated path, it explains on the PR and stops.
+  - The factory's own AI jobs (review, respond, build) are left to a human.
+- It gets up to `max-rounds` rounds (default 3), counted by a marker comment per round. One round runs per commit, even when CI and the gates both fail on it. After the last round, it labels the PR `needs-human` and lists what's still failing.
+- **Merge conflicts resolve themselves.** The new reusable workflow `resolve-conflicts.yml` runs on every push to `main`, every 3 hours as a backstop, and on demand. It finds open same-repo PRs that GitHub reports as conflicting and merges `main` into each one. It merges and never rebases, so nobody's branch is force-pushed.
+  - A clean merge is pushed by a script, with no AI involved.
+  - Real conflicts go to the builder, which resolves them, runs the tests and pushes. A check afterwards confirms there are no conflict markers.
+  - Conflicts in gated paths go to a human, labeled `needs-human`. So do merges that would bring in workflow files, because the builder App can't push those.
+  - It stops after `max-rounds` attempts per PR.
+  - Jon: "part of the factory should be checking for merge conflicts and resolving them."
+- **Builds can't fail silently.** If `build.yml` ends without an open `factory/CHG-n` PR, it posts the builder's final message on the issue, labels the issue `needs-human`, and fails. Found when human-help-desk#12 ran 32 turns, reported success, and pushed nothing.
+- Template: `factory.yml` adds `push` to `main`, `schedule` and `workflow_dispatch` triggers, and a `conflicts` job. The factory repo runs the same job on its own PRs.
+- Template: a new `factory-fix.yml` caller (`workflow_run`) and a new Copier question, `ci_workflow_names` (default `ci`).
+- `actions/create-github-app-token` v2 → v3 (Node 24), which ends the Node 20 deprecation warnings. Its only breaking change is in proxy handling, which the factory doesn't use.
+- Upgrading: `copier update --vcs-ref v0.4.0`. The new caller is a `.github/` file, so the update PR is gated.
+
 ## 0.3.4 (2026-11-30)
 
 Found by Human Help Desk's first factory-built feature (human-help-desk#5).

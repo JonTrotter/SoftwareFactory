@@ -1,0 +1,20 @@
+# Thin caller: when CI or the factory gates fail on a builder PR (factory/*), the builder fixes them.
+# workflow_run lists workflows by name, so a CI workflow added later must be added here too.
+name: factory-fix
+
+on:
+  workflow_run:
+    workflows: [factory{% for w in ci_workflow_names.split(',') %}, {{ w.strip() }}{% endfor %}]
+    types: [completed]
+
+permissions:
+  contents: read
+
+jobs:
+  fix-checks:
+    if: github.event.workflow_run.conclusion == 'failure'
+    uses: JonTrotter/SoftwareFactory/.github/workflows/fix-checks.yml@{{ factory_version }}
+    with:
+      factory-ref: {{ factory_version }}
+      max-rounds: {{ review_max_rounds }}
+    secrets: inherit

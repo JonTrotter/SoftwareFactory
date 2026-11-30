@@ -38,7 +38,7 @@ stack:
 factory_version:
   type: str
   help: Factory tag the project pins for reusable workflows
-  default: v0.3.4
+  default: v0.4.0
 builder_app_slug:
   type: str
   help: Slug of the builder GitHub App (the only bot allowed to trigger review)
@@ -51,6 +51,10 @@ review_max_rounds:
   type: int
   help: Fix rounds the builder gets on review findings before a human takes over
   default: 3
+ci_workflow_names:
+  type: str
+  help: Comma-separated names of the CI workflows whose failures the builder fixes on its PRs
+  default: ci
 intake_form_url:
   type: str
   help: claude.ai artifact URL of the intake form (blank to set up later)
