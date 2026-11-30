@@ -18,6 +18,7 @@ You end up with:
    - **Contents:** Read and write
    - **Pull requests:** Read and write
    - **Issues:** Read and write
+   - **Actions:** Read-only. `fix-checks` uses it to read failed runs and their logs (v0.4.0).
    - **Metadata:** Read-only (set automatically)
 
    Leave everything else at **No access**. In particular, **leave Workflows and Administration at No access**. Without Workflows, GitHub itself refuses any builder push that touches `.github/workflows/`.
