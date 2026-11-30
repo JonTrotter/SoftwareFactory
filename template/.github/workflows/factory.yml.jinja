@@ -25,6 +25,7 @@ jobs:
     with:
       factory-ref: {% endraw %}{{ factory_version }}{% raw %}
       max-rounds: {% endraw %}{{ review_max_rounds }}{% raw %}
+      builder-app-slug: {% endraw %}{{ builder_app_slug }}{% raw %}
     secrets: inherit
 
   build:
