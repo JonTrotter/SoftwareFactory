@@ -96,18 +96,23 @@ jobs:
           MAX: ${{ inputs.max-rounds }}
         run: |
           set -euo pipefail
-          info=$(gh pr view "$PR" --repo "$GITHUB_REPOSITORY" --json headRefName,baseRefName,labels)
+          info=$(gh pr view "$PR" --repo "$GITHUB_REPOSITORY" --json headRefName,baseRefName,headRefOid,labels)
           echo "head=$(jq -r .headRefName <<<"$info")" >> "$GITHUB_OUTPUT"
           echo "base=$(jq -r .baseRefName <<<"$info")" >> "$GITHUB_OUTPUT"
-          rounds=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" --paginate \
-            --jq '[.[] | select(.body | startswith("<!-- factory-resolve-conflicts"))] | length' | jq -s add)
+          sha=$(jq -r .headRefOid <<<"$info")
+          comments=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" --paginate \
+            --jq '[.[] | select(.body | startswith("<!-- factory-resolve-conflicts")) | .body]' | jq -s 'add // []')
+          # Only attempts count as rounds. Handoffs don't.
+          rounds=$(jq '[.[] | select(startswith("<!-- factory-resolve-conflicts round="))] | length' <<<"$comments")
           echo "rounds=$rounds" >> "$GITHUB_OUTPUT"
           go=true
-          if jq -e '[.labels[].name] | index("needs-human") != null' <<<"$info" >/dev/null && [ "$rounds" -ge "$MAX" ]; then
-            echo "Already handed to a human after $rounds attempts; skipping."; go=false
+          # Once this commit has been handed to a human, stay quiet. Otherwise every push and every 3-hourly sweep
+          # repeats the handoff (factory-sandbox#19). A new push to the branch makes the PR eligible again.
+          if jq -e --arg s "$sha" 'any(.[]; startswith("<!-- factory-resolve-conflicts handoff") and contains("sha=" + $s))' <<<"$comments" >/dev/null; then
+            echo "This commit was already handed to a human; skipping."; go=false
           elif [ "$rounds" -ge "$MAX" ]; then
             gh pr edit "$PR" --repo "$GITHUB_REPOSITORY" --add-label needs-human
-            gh pr comment "$PR" --repo "$GITHUB_REPOSITORY" --body "<!-- factory-resolve-conflicts handoff -->
+            gh pr comment "$PR" --repo "$GITHUB_REPOSITORY" --body "<!-- factory-resolve-conflicts handoff sha=$sha -->
           **Still conflicting after $MAX resolution attempts.** Handing this to a human."
             go=false
           fi
@@ -137,7 +142,12 @@ jobs:
           n=$((ROUND + 1))
           mark() { gh pr comment "$PR" --repo "$GITHUB_REPOSITORY" --body "<!-- factory-resolve-conflicts round=$n -->
           $1"; }
-          handoff() { gh pr edit "$PR" --repo "$GITHUB_REPOSITORY" --add-label needs-human; mark "$1"; echo "ai=false" >> "$GITHUB_OUTPUT"; exit 0; }
+          handoff() {
+            gh pr edit "$PR" --repo "$GITHUB_REPOSITORY" --add-label needs-human
+            gh pr comment "$PR" --repo "$GITHUB_REPOSITORY" --body "<!-- factory-resolve-conflicts handoff sha=$(git rev-parse HEAD) -->
+          $1"
+            echo "ai=false" >> "$GITHUB_OUTPUT"; exit 0
+          }
 
           # The builder App can't push commits that change workflow files, and a merge that brings them in does.
           if git diff --name-only "HEAD...origin/$BASE" | grep -q '^\.github/workflows/'; then
