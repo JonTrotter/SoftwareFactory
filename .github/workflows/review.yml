@@ -121,7 +121,9 @@ jobs:
         env:
           EXEC: ${{ steps.reviewer.outputs.execution_file }}
         run: |
-          jq -r '.[]? | select(.type == "result") | .permission_denials[]?.tool_name' "$EXEC" 2>/dev/null             | sort | uniq -c | sed 's/^/denied: /' || true
+          # Tool name, plus the Write path or the first two words of a Bash command. Never full arguments.
+          jq -r '.[]? | select(.type == "result") | .permission_denials[]? |
+            .tool_name + " " + ((.tool_input.file_path // ((.tool_input.command // "") | split(" ")[0:2] | join(" "))) | tostring)'             "$EXEC" 2>/dev/null | sort | uniq -c | sed 's/^/denied: /' || true
       - name: Post the review summary
         env:
           GH_TOKEN: ${{ steps.app.outputs.token }}
