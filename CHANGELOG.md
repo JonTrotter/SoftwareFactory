@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.1 (2026-11-30)
+
+Found by the first live v0.4.0 tests in factory-sandbox.
+
+- Fixed: `resolve-conflicts` failed with "Unsupported event type: push", because `claude-code-action` only runs on PR, issue and comment events. The builder now runs through the Claude Code CLI, with the same plugins, gated-path guard, model, turn limit and budget. Clean merges and handoffs to a human were never affected. They worked live: human-help-desk#10 was handed off because the merge brought in workflow files.
+- Setup: the builder App needs **Actions: Read-only** permission for `fix-checks` to read failed runs (`docs/setup/github-apps.md`).
+
 ## 0.4.0 (2026-11-30)
 
 The builder now fixes failing checks on its own PRs, as well as answering review threads. It learned this from Human Help Desk's first feature (human-help-desk#5), which sat red until a human looked at it.
