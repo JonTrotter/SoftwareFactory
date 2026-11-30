@@ -146,6 +146,9 @@ jobs:
           github_token: ${{ steps.app.outputs.token }}
           bot_id: ${{ steps.who.outputs.id }}
           bot_name: ${{ steps.app.outputs.app-slug }}[bot]
+          # The failed CI run usually started from the builder's own push, so the builder is the triggering actor
+          # (human-help-desk#17). Allow exactly that bot, never '*'.
+          allowed_bots: ${{ steps.app.outputs.app-slug }}
           # The preflight step has confirmed this is the builder's own same-repo factory/* branch.
           restrict_untrusted_prs: "false"
           plugin_marketplaces: ${{ runner.temp }}/factory
