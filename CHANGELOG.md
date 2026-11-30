@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.3.0 (2026-11-30)
+
+Level 4 (Q166) made real: routine builder PRs merge without a human. Found by the first end-to-end run (factory-sandbox#11), which settled green and then had no one to merge it.
+
+- **Auto-merge** (new step in `review` → `settle`, `auto-merge` input, default on): for a same-repo, non-draft `factory/*` PR with no open threads and no `needs-human` label, whose files match **no gated path**, it turns on GitHub auto-merge using the builder's token. Gated paths are read from `factory.json` on the **base** branch, so a PR can't loosen its own gate. The ruleset still decides: required checks, resolved threads and code-owner review. A PR that touches a gated path gets `needs-human`.
+- **Change folders are archived in the same PR:** the builder sets the proposal to `implemented` and runs `git mv` into `changes/archive/`, and the reviewer looks for the folder in either place. (This was the reviewer's nit on factory-sandbox#11.)
+- factory-sdd plugin is now 0.3.0, with an updated builder agent.
+- Repos need **Allow auto-merge** turned on (repo setting).
+
 ## 0.2.2 (2026-11-30)
 
 Found by sandbox PR #8: the review job went green while the reviewer posted nothing. It hit 5 permission denials and had no reliable way to post a summary.
