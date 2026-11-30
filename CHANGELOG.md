@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.1 (2026-11-30)
+
+Jon: "have the factory auto merge anything that does not need me."
+
+- **Auto-merge covers every ungated PR,** not just `factory/*` builder PRs. It applies to any same-repo, non-draft PR with no open threads and no `needs-human` label whose files match no gated path, whoever wrote it.
+- **Gated-path patterns support `*` globs,** for example `plugins/*/agents/`.
+- **The factory runs on its own repo:** `factory.json` lists SoftwareFactory's gated paths, and `.github/workflows/factory.yml` runs gates, review and settle on its PRs at their head commit. Ungated factory PRs (docs, skills, release notes) now merge themselves.
+
 ## 0.3.0 (2026-11-30)
 
 Level 4 (Q166) made real: routine builder PRs merge without a human. Found by the first end-to-end run (factory-sandbox#11), which settled green and then had no one to merge it.

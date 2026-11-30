@@ -1,0 +1,19 @@
+{
+  "project": "SoftwareFactory",
+  "factoryVersion": "self",
+  "autonomy": "level-4-lit-zones",
+  "humanApprover": "JonTrotter",
+  "gatedPaths": [
+    ".github/",
+    "plugins/*/agents/",
+    "plugins/factory-sdd/hooks/",
+    "template/.github/",
+    "template/.claude/",
+    "template/AGENTS.md.jinja",
+    "template/CLAUDE.md",
+    "AGENTS.md",
+    "CLAUDE.md",
+    "CODEOWNERS",
+    "factory.json"
+  ]
+}

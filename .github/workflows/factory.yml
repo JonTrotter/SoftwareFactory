@@ -1,0 +1,26 @@
+# The factory runs on its own repo: gates, review and settle. Ungated PRs (docs, skills, releases)
+# merge themselves once green, and gated ones (workflows, agents, hooks, agent instructions) wait for
+# Jon. It calls its own reusable workflows at the PR's head commit, so a change is tested by itself.
+# There's no builder or respond step here, because the factory isn't built from change folders.
+name: factory
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  gates:
+    uses: ./.github/workflows/gates.yml
+    with:
+      factory-ref: ${{ github.event.pull_request.head.sha }}
+    secrets: inherit
+
+  review:
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    uses: ./.github/workflows/review.yml
+    with:
+      factory-ref: ${{ github.event.pull_request.head.sha }}
+      builder-app-slug: jontrotter-factory-builder
+    secrets: inherit

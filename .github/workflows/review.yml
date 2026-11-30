@@ -25,7 +25,7 @@ on:
         type: number
         default: 3
       auto-merge:
-        description: Level 4. Auto-merge builder PRs that touch no gated path once every gate is green.
+        description: Level 4. Auto-merge any same-repo PR that touches no gated path once every gate is green.
         type: boolean
         default: true
     secrets:
@@ -204,7 +204,8 @@ jobs:
               gh pr comment "$PR" --repo "$GITHUB_REPOSITORY" --body "$MAX fix round(s) didn't close $open review thread(s), so this needs a human. The respond loop stops here." ;;
             esac
           fi
-      # Level 4 (Q166): builder PRs that touch no gated path merge without a human. This step only *enables*
+      # Level 4 (Q166): any same-repo PR that touches no gated path merges without a human, whoever wrote
+      # it (the builder, or Claude working with Jon). This step only *enables*
       # GitHub auto-merge, and GitHub still enforces the ruleset: required checks, resolved threads and
       # code-owner review. If any of those isn't met, nothing merges.
       - name: Auto-merge when every gate is satisfied
@@ -217,7 +218,6 @@ jobs:
           owner=${GITHUB_REPOSITORY%/*}; repo=${GITHUB_REPOSITORY#*/}
           info=$(gh pr view "$PR" --repo "$GITHUB_REPOSITORY" --json headRefName,headRepositoryOwner,baseRefName,isDraft,labels,files)
           head=$(jq -r .headRefName <<<"$info"); base=$(jq -r .baseRefName <<<"$info")
-          case "$head" in factory/*) ;; *) echo "Not a builder PR; a human merges it."; exit 0 ;; esac
           [ "$(jq -r .headRepositoryOwner.login <<<"$info")" = "$owner" ] || { echo "Fork PR; skipping."; exit 0; }
           [ "$(jq -r .isDraft <<<"$info")" = false ] || { echo "Draft; skipping."; exit 0; }
           jq -e '[.labels[].name] | index("needs-human") == null' <<<"$info" >/dev/null || { echo "Labeled needs-human; a human merges it."; exit 0; }
@@ -231,9 +231,10 @@ jobs:
             while IFS= read -r p; do
               [ -n "$p" ] || continue
               case "$p" in
-                */) case "$f" in "$p"*) hits="$hits $f" ;; esac ;;
-                */*) [ "$f" = "$p" ] && hits="$hits $f" ;;
-                *) { [ "$f" = "$p" ] || case "$f" in */"$p") true ;; *) false ;; esac; } && hits="$hits $f" ;;
+                # Unquoted $p, so a * in a pattern works as a glob (for example plugins/*/agents/).
+                */) case "$f" in $p*) hits="$hits $f" ;; esac ;;
+                */*) case "$f" in $p) hits="$hits $f" ;; esac ;;
+                *) case "$f" in $p|*/$p) hits="$hits $f" ;; esac ;;
               esac
             done <<<"$gated"
           done < <(jq -r '.files[].path' <<<"$info")
