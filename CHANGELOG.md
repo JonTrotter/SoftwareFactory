@@ -15,6 +15,7 @@ The builder now fixes failing checks on its own PRs, as well as answering review
   - Conflicts in gated paths go to a human, labeled `needs-human`. So do merges that would bring in workflow files, because the builder App can't push those.
   - It stops after `max-rounds` attempts per PR.
   - Jon: "part of the factory should be checking for merge conflicts and resolving them."
+- **Builds can't fail silently.** If `build.yml` ends without an open `factory/CHG-n` PR, it posts the builder's final message on the issue, labels the issue `needs-human`, and fails. Found when human-help-desk#12 ran 32 turns, reported success, and pushed nothing.
 - Template: `factory.yml` adds `push` to `main`, `schedule` and `workflow_dispatch` triggers, and a `conflicts` job. The factory repo runs the same job on its own PRs.
 - Template: a new `factory-fix.yml` caller (`workflow_run`) and a new Copier question, `ci_workflow_names` (default `ci`).
 - `actions/create-github-app-token` v2 → v3 (Node 24), which ends the Node 20 deprecation warnings. Its only breaking change is in proxy handling, which the factory doesn't use.
