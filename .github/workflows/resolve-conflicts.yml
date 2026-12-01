@@ -297,6 +297,8 @@ jobs:
           MODEL: opus
           NUM: ${{ matrix.pr }}
           STATUS: ${{ job.status }}
+          BASH_ENV: ""   # an agent can't make this step source its file through $GITHUB_ENV
+          ENV: ""
         run: |
           [ -n "$EXEC" ] && [ -f "$EXEC" ] || { echo "No execution file; nothing to record."; exit 0; }
           jq -c --arg role "$ROLE" --arg model "$MODEL" --arg num "$NUM" --arg status "$STATUS"             --arg repo "$GITHUB_REPOSITORY" --arg run "$GITHUB_RUN_ID" --arg sha "$GITHUB_SHA"             '(if type == "array" then ([.[] | select(.type == "result")] | last) else . end) // {}

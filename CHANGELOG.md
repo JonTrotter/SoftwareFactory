@@ -11,6 +11,7 @@
   - It's the last record for that role in the job.
 
   Record steps run after every AI step, so a forged earlier line is always superseded. This came from a security review.
+- **What's authoritative, and what's self-reported.** `jobStatus` and `durationMs` are overwritten by the collector from the Actions API: the job's real conclusion and its wall time. `turns`, `costUsd`, `isError` and `denials` come from the job itself. An agent with Bash shares the runner, so a prompt-injected agent could misreport its *own* run's numbers, and only those. Projects should label those figures as self-reported. Record steps run with `BASH_ENV` and `ENV` emptied, so an agent can't hijack them through `$GITHUB_ENV`. Only same-repo runs are collected, and future timestamps are rejected.
 - The template's `factory.yml` gains a `telemetry` job (schedule and `workflow_dispatch`). The factory repo records its own runs too.
 
 ## 0.5.5 (2026-12-01)

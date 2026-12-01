@@ -78,8 +78,8 @@ jobs:
           while read -r run; do
             [ -n "$run" ] || continue
             gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/jobs?per_page=100" \
-              --jq '.jobs[] | select(.conclusion != "skipped") | "\(.id)\t\(.name)"' 2>/dev/null > jobs.tsv || true
-            while IFS=$'\t' read -r job name; do
+              --jq '.jobs[] | select(.conclusion != "skipped" and .completed_at != null) | "\(.id)\t\(.name)\t\(.conclusion)\t\(((.completed_at | fromdateiso8601) - (.started_at | fromdateiso8601)) * 1000)"' 2>/dev/null > jobs.tsv || true
+            while IFS=$'\t' read -r job name conclusion ms; do
               case "$name" in
                 "build / "*)        roles="build" ;;
                 "respond / "*)      roles="respond" ;;
@@ -90,7 +90,8 @@ jobs:
               esac
               gh api "repos/$GITHUB_REPOSITORY/actions/jobs/$job/logs" 2>/dev/null \
                 | grep -E "$ROLE_RE" | sed -E 's/^[^ ]+ factory-run-record: //' \
-                | jq -R -c --arg job "$job" --arg run "$run" --arg repo "$GITHUB_REPOSITORY" --arg roles "$roles" 'fromjson? |
+                | jq -R -c --arg job "$job" --arg run "$run" --arg repo "$GITHUB_REPOSITORY" --arg roles "$roles" \
+                      --arg conclusion "$conclusion" --arg ms "$ms" 'fromjson? |
                     select(type == "object" and .v == 1 and .repo == $repo and .runId == ($run | tonumber)
                            and (.role | type) == "string" and (.role as $r | ($roles | split(",")) | index($r)) != null)
                     | {v, ts, repo, runId, sha, role, model, number, turns, costUsd, durationMs, isError, denials, jobStatus}
@@ -100,7 +101,10 @@ jobs:
                              and ([.number, .turns, .costUsd, .durationMs, .denials] | all(. == null or type == "number"))
                              and (.isError == null or (.isError | type) == "boolean")
                              and (.jobStatus | type) == "string" and (.jobStatus | test("^[a-z_]{1,20}$")))
-                    | .jobId = ($job | tonumber)' 2>/dev/null \
+                    | .jobId = ($job | tonumber)
+                    # Authoritative from GitHub, not from the job: an agent sharing the runner can't fake these two.
+                    # turns, costUsd, isError and denials stay self-reported (documented as such).
+                    | .jobStatus = $conclusion | .durationMs = ($ms | tonumber | floor)' 2>/dev/null \
                 | jq -s -c 'group_by(.role) | map(last) | .[]' >> new.jsonl 2>/dev/null || true
             done < jobs.tsv
           done < runs.txt
