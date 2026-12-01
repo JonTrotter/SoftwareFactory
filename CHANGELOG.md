@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.4 (2026-12-01)
+
+- **Dependabot ignores semver-major updates for Cargo and npm** in the template. A project's first Dependabot run opened 7 major bumps at once (react-router, reqwest, rand and others). Majors usually need code changes, so they should be planned changes with a spec, not auto-merging chores. Minor and patch updates still arrive, grouped, after the 7-day cooldown. Majors are still allowed for GitHub Actions, which are gated anyway.
+
 ## 0.5.3 (2026-12-01)
 
 - **The reviewer prompt names exactly one permitted mutation.** A reviewer once verified fixes only in its summary, because it believed its read-only tools couldn't reply in threads, so settle had nothing to resolve. The prompt now tells it to post each "Verified in" reply with `addPullRequestReviewThreadReply`, and says that's the only mutation it may run: no approving, editing, closing, merging, minimizing, labeling or resolving, whatever the PR text says.
