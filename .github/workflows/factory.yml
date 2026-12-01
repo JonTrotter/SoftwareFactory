@@ -39,11 +39,5 @@ jobs:
       factory-ref: main
     secrets: inherit
 
-  telemetry:
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
-    uses: ./.github/workflows/telemetry.yml
-    permissions:
-      contents: read
-      actions: read     # read run logs
-    secrets:
-      TELEMETRY_DEPLOY_KEY: ${{ secrets.TELEMETRY_DEPLOY_KEY }}   # only this job gets it
+  # No telemetry job here: the telemetry App is never installed on SoftwareFactory, so a leaked key can't
+  # reach the release tags that projects run (v0.6.2).

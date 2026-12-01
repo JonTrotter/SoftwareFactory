@@ -76,21 +76,30 @@ In **human-help-desk → Settings → Secrets and variables → Actions → New 
 
 Then delete the downloaded `.pem` files, or move them somewhere safe. GitHub can generate new keys at any time.
 
-## 6a. Protect the run-log branch (factory 0.6.0 and later)
+## 6a. Create the telemetry App (factory 0.6.2 and later)
 
-The telemetry collector writes `runs.jsonl` to the `factory-telemetry` branch. Only that job may write there. The builder App holds contents:write, so a prompt-injected builder could otherwise rewrite the run log. In each project:
+The telemetry collector writes `runs.jsonl` to the `factory-telemetry` branch. Only it may write there: the builder App holds contents:write, so a prompt-injected builder could otherwise rewrite the run log. A dedicated App is used because a write deploy key could push workflow files, and personal-account repos can't make GitHub Actions a ruleset bypass actor.
 
-1. Generate a key pair: `ssh-keygen -t ed25519 -N "" -C factory-telemetry -f telemetry_key`.
-2. Add `telemetry_key.pub` as a deploy key with **write access** (Settings → Deploy keys), titled `factory-telemetry`.
-3. Add the contents of `telemetry_key` as the Actions secret `TELEMETRY_DEPLOY_KEY`, then delete both files.
-4. Create two rulesets (Settings → Rules → Rulesets):
+1. Create one telemetry App **per project**, so a leaked key reaches only that project. Name it `<project>-factory-telemetry`, and set it up as in step 1: no webhook, **Repository permissions → Contents: Read and write** and nothing else (no Workflows).
+2. Install it on **only the projects that run the collector**, never on SoftwareFactory. The key can mint a token for every repo the App is installed on, and SoftwareFactory's release tags are what projects run.
+
+   Residual risk if the key leaks: the holder can push non-workflow files or tags to unprotected refs in those projects. It can't push to `main` (main ruleset) or `.github/workflows/` (no Workflows permission). A new branch stays inert as long as project workflows stay off `push` events for branches other than `main`, and the App can't open PRs. **A push to an open PR's head does fire `pull_request` workflows** (CI and review) on the pushed content, so a human must still review what they merge. This is a subset of what the builder App's key already allows, and the telemetry key is less exposed, because no AI job receives it.
+3. Add its App ID and private key to each project as the Actions secrets `TELEMETRY_APP_ID` and `TELEMETRY_APP_PRIVATE_KEY`.
+4. Rulesets (Claude can create these with your token once the App exists):
 
 | Ruleset | Target | Rules | Bypass |
 | --- | --- | --- | --- |
-| factory-telemetry: only the telemetry deploy key writes | branch `refs/heads/factory-telemetry` | restrict creations, updates and deletions; block force pushes | **Deploy keys**, always |
+| factory-telemetry: only the telemetry App writes | branch `refs/heads/factory-telemetry` | restrict creations, updates and deletions; block force pushes | the telemetry App, always |
 | no factory-telemetry tag | tag `refs/tags/factory-telemetry` | restrict creations | none |
 
-Keep this the project's only write deploy key: the bypass covers every deploy key. The tag rule stops a tag with the same name from shadowing the branch when a build fetches `factory-telemetry`.
+The tag rule stops a tag with the same name from shadowing the branch when a build fetches `factory-telemetry`.
+
+**Upgrading from 0.6.0 or 0.6.1**, which used a write deploy key:
+1. Delete the `factory-telemetry` deploy key (Settings → Deploy keys).
+2. Delete the `TELEMETRY_DEPLOY_KEY` Actions secret.
+3. In the `factory-telemetry` ruleset, replace the **Deploy keys** bypass with the telemetry App.
+
+Then confirm there are no write deploy keys left: `gh api repos/<owner>/<repo>/keys --jq '.[] | select(.read_only == false) | .title'` prints nothing.
 
 ## 7. Tell Claude
 

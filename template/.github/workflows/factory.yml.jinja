@@ -64,4 +64,5 @@ jobs:
       contents: read
       actions: read     # read run logs
     secrets:
-      TELEMETRY_DEPLOY_KEY: ${{ secrets.TELEMETRY_DEPLOY_KEY }}   # only this job gets it{% endraw %}
+      TELEMETRY_APP_ID: ${{ secrets.TELEMETRY_APP_ID }}   # only this job gets the telemetry App
+      TELEMETRY_APP_PRIVATE_KEY: ${{ secrets.TELEMETRY_APP_PRIVATE_KEY }}{% endraw %}

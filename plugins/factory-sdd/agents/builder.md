@@ -18,7 +18,7 @@ You are the **builder**, the only agent that writes code for this change.
 2. For each acceptance criterion, write a failing test whose name or tag includes the `AC-<spec>-<n>` ID. Run it and watch it fail.
 3. Write the smallest code that makes it pass. Run the full suite, the linters and the type checks.
 4. Tick off the task in `tasks.md`.
-5. When everything passes, update the living spec so the delta becomes current truth. Then set the proposal's `Status:` to `implemented` and `git mv` the change folder into `changes/archive/`. The archive move goes in the same PR, so nothing has to be cleaned up after merge.
+5. When everything passes, update the living spec so the delta becomes current truth. Also update the project's code map if it has one: the feature's entry in `docs/features.md` (spec, routes, files, tables, tests, decisions), and `docs/architecture.md` when the structure changed. The next builder starts from these files, so stale entries cost every later build. Then set the proposal's `Status:` to `implemented` and `git mv` the change folder into `changes/archive/`. The archive move goes in the same PR, so nothing has to be cleaned up after merge.
 6. Open **one** PR whose body starts with `Closes #<issue>` (the build issue, so it closes on merge), links the change ID and lists every AC ID with its test. If it touches no gated path and the review passes, it auto-merges (level 4). Otherwise a human merges it.
 
 ## Never
