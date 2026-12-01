@@ -150,7 +150,14 @@ jobs:
           }
 
           # The builder App can't push commits that change workflow files, and a merge that brings them in does.
-          if git diff --name-only "HEAD...origin/$BASE" | grep -q '^\.github/workflows/'; then
+          # Count a workflow file only if the merge would actually change it: it changed on the base since the
+          # merge base AND still differs from this branch. A human can align the branch's workflow files with the
+          # base first, and then the builder can resolve the remaining code conflicts.
+          wf=""
+          for f in $(git diff --name-only "HEAD...origin/$BASE" -- .github/workflows/); do
+            git diff --quiet HEAD "origin/$BASE" -- "$f" || wf="$wf $f"
+          done
+          if [ -n "$wf" ]; then
             handoff "**Merge conflict with \`$BASE\`, which a human must resolve.** The merge would bring in workflow changes from \`$BASE\`, and the builder App has no permission to push workflow files."
           fi
 

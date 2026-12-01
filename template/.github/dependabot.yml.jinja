@@ -1,10 +1,13 @@
-# Keeps SHA-pinned actions and dependencies current. Action updates touch .github/, so they're gated.
+# Keeps actions and dependencies current. Factory references use release tags, which a no-bypass ruleset in SoftwareFactory makes immutable. Action updates touch .github/, so they are gated.
 version: 2
 updates:
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: weekly
+    # Wait a week before adopting a release: hijacked packages are usually found and yanked within days.
+    cooldown:
+      default-days: 7
     groups:
       actions:
         patterns: ["*"]
@@ -13,6 +16,9 @@ updates:
     directory: /apps/api
     schedule:
       interval: weekly
+    # Wait a week before adopting a release: hijacked packages are usually found and yanked within days.
+    cooldown:
+      default-days: 7
     groups:
       cargo:
         update-types: ["minor", "patch"]
@@ -20,6 +26,9 @@ updates:
     directory: /apps/web
     schedule:
       interval: weekly
+    # Wait a week before adopting a release: hijacked packages are usually found and yanked within days.
+    cooldown:
+      default-days: 7
     groups:
       npm:
         update-types: ["minor", "patch"]
