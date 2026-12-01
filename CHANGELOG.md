@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.2 (2026-12-01)
+
+- **The run log is written by a dedicated telemetry App, not a deploy key.** A write deploy key isn't scoped to a branch: anyone holding it could push workflow files to a new branch and run them with the repo's secrets (security review on human-help-desk#77). The collector now pushes as a `factory-telemetry` App with Contents permission only and no Workflows permission. That App is the sole bypass actor on the `factory-telemetry` ruleset. Secrets: `TELEMETRY_APP_ID` and `TELEMETRY_APP_PRIVATE_KEY`, passed only to the telemetry job. `TELEMETRY_DEPLOY_KEY` is no longer used. Setup: `docs/setup/github-apps.md`, step 6a.
+
 ## 0.6.1 (2026-12-01)
 
 - **Builders finish in the foreground.** A build ended its turn while `docker compose up` was still starting ("I'll run the E2E suite once it's up"). The runner was destroyed, and nothing had been pushed (human-help-desk#75). The build, respond and fix-checks prompts now say: run every command in the foreground, never start background work or end the turn with something still running, push after each passing commit, and open the PR before stopping.

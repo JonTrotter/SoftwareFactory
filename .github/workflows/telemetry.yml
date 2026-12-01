@@ -16,15 +16,17 @@ on:
         type: number
         default: 30
     secrets:
-      TELEMETRY_DEPLOY_KEY:
-        description: SSH private key of a write deploy key. Only this job receives it.
+      TELEMETRY_APP_ID:
+        required: true
+      TELEMETRY_APP_PRIVATE_KEY:
         required: true
 
-# Only this collector can write the run log. It pushes over SSH with a dedicated deploy key, and the
-# `factory-telemetry` ruleset lets only deploy keys update the branch. The builder App holds contents:write,
-# so without the ruleset a prompt-injected builder could rewrite history. AI jobs never receive this secret,
-# and workflow files are gated. (Personal-account repos can't list GitHub Actions as a ruleset bypass actor,
-# which is why this isn't GITHUB_TOKEN.)
+# Only this collector can write the run log. It pushes as a dedicated telemetry App, the only bypass actor on
+# the `factory-telemetry` ruleset. The builder App holds contents:write, so without the ruleset a prompt-injected
+# builder could rewrite history. The telemetry App has Contents only and no Workflows permission, so even a
+# leaked key can't add or change a workflow, and the main ruleset still blocks it there. AI jobs never receive
+# its key, and workflow files are gated. (Personal-account repos can't list GitHub Actions as a bypass actor,
+# and a write deploy key can push workflow files, so neither is used.)
 permissions:
   contents: read
 
@@ -36,13 +38,19 @@ jobs:
       group: factory-telemetry
       cancel-in-progress: false
     permissions:
-      contents: read    # fetch the branch (the push uses the deploy key)
+      contents: read    # fetch the branch (the push uses the telemetry App)
       actions: read     # read run logs
     steps:
+      - id: app
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          app-id: ${{ secrets.TELEMETRY_APP_ID }}
+          private-key: ${{ secrets.TELEMETRY_APP_PRIVATE_KEY }}
+          permission-contents: write   # push factory-telemetry; its ruleset allows only this App
       - name: Collect run records into factory-telemetry/runs.jsonl
         env:
           GH_TOKEN: ${{ github.token }}
-          DEPLOY_KEY: ${{ secrets.TELEMETRY_DEPLOY_KEY }}
+          PUSH_TOKEN: ${{ steps.app.outputs.token }}
           LOOKBACK: ${{ inputs.lookback-hours }}
         run: |
           set -euo pipefail
@@ -129,11 +137,5 @@ jobs:
           git add README.md runs.jsonl
           if git diff --cached --quiet; then echo "No new records."; exit 0; fi
           git commit -qm "telemetry: $(wc -l < runs.jsonl) runs recorded"
-          # Push over SSH with the deploy key. GitHub's host keys come from the API over HTTPS, not from first use.
-          umask 077
-          printf '%s\n' "$DEPLOY_KEY" > "$RUNNER_TEMP/telemetry_key"
-          gh api meta --jq '.ssh_keys[] | "github.com " + .' > "$RUNNER_TEMP/known_hosts"
-          export GIT_SSH_COMMAND="ssh -i $RUNNER_TEMP/telemetry_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$RUNNER_TEMP/known_hosts"
-          git push -q "git@github.com:${GITHUB_REPOSITORY}.git" HEAD:refs/heads/factory-telemetry
-          rm -f "$RUNNER_TEMP/telemetry_key"
+          git push -q "https://x-access-token:${PUSH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD:refs/heads/factory-telemetry
           echo "runs.jsonl now has $(wc -l < runs.jsonl) records."
