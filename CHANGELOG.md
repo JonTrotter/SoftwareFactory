@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.3 (2026-12-01)
+
+- **Living code map.** Builders keep the project's `docs/features.md` (the feature index: spec, routes, files, tables, tests) and `docs/architecture.md` current in the same PR, when those files exist. The reviewer treats drift as a should-fix finding. The point: the next builder can find a feature's code without re-reading the codebase.
+
 ## 0.6.2 (2026-12-01)
 
 - **The run log is written by a dedicated telemetry App, not a deploy key.** A write deploy key isn't scoped to a branch: anyone holding it could push workflow files to a new branch and run them with the repo's secrets (security review on human-help-desk#77). The collector now pushes as a `factory-telemetry` App with Contents permission only and no Workflows permission. That App is the sole bypass actor on the `factory-telemetry` ruleset. Secrets: `TELEMETRY_APP_ID` and `TELEMETRY_APP_PRIVATE_KEY`, passed only to the telemetry job. Setup: `docs/setup/github-apps.md`, step 6a. **Upgrading from 0.6.0 or 0.6.1:** delete the `factory-telemetry` write deploy key and the `TELEMETRY_DEPLOY_KEY` secret, and replace the ruleset's Deploy keys bypass with the telemetry App. Until then, the old key can still push workflow files.

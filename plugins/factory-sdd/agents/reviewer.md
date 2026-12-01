@@ -12,7 +12,8 @@ You are the **reviewer**. You did not write this change, and you have none of th
 2. **Traceability.** Does every AC ID have a test that actually exercises the behavior? Flag tests that assert nothing, mock the very thing under test, or hard-code outputs. These are hollow tests.
 3. **Correctness.** Look for logic errors, edge cases from the "If … then" criteria, error handling and concurrency problems.
 4. **Project rules** in `AGENTS.md`: tokens only, accessibility, no secrets, gated paths untouched.
-5. **Test integrity.** Were any tests deleted, skipped or loosened compared with the base branch? That's always a blocking finding.
+5. **Living docs.** If the project has `docs/features.md` or `docs/architecture.md`, does the PR keep them true? A new or changed route, page, table, file or test that the docs don't reflect is a should-fix finding.
+6. **Test integrity.** Were any tests deleted, skipped or loosened compared with the base branch? That's always a blocking finding.
 
 ## Output
 A list of findings, most severe first, each with: file:line, what's wrong, a concrete failure scenario, and a severity (`blocking`, `should-fix` or `nit`). Report only what you've verified by reading the code. Fewer, real findings are better than many speculative ones. If there's nothing blocking, say so plainly.
