@@ -15,12 +15,11 @@ on:
         description: How far back to look for completed runs. Overlap is harmless, because records are de-duplicated.
         type: number
         default: 30
-    secrets:
-      BUILDER_APP_ID:
-        required: true
-      BUILDER_APP_PRIVATE_KEY:
-        required: true
 
+# Writes use this job's own GITHUB_TOKEN, not the builder App. The `factory-telemetry` ruleset lets only
+# GitHub Actions update the branch, so a prompt-injected builder (which holds the builder App's contents:write
+# token) can't rewrite the run log. Every other factory workflow keeps GITHUB_TOKEN at contents: read, and
+# workflow files are gated, so this collector is the only Actions job that can write here.
 permissions:
   contents: read
 
@@ -31,26 +30,20 @@ jobs:
     concurrency:
       group: factory-telemetry
       cancel-in-progress: false
+    permissions:
+      contents: write   # push to the factory-telemetry branch (the ruleset allows only GitHub Actions)
+      actions: read     # read run logs
     steps:
-      - id: app
-        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
-        with:
-          app-id: ${{ secrets.BUILDER_APP_ID }}
-          private-key: ${{ secrets.BUILDER_APP_PRIVATE_KEY }}
-          permission-contents: write   # push to the factory-telemetry branch only
-          permission-actions: read     # read run logs
       - name: Collect run records into factory-telemetry/runs.jsonl
         env:
-          GH_TOKEN: ${{ steps.app.outputs.token }}
+          GH_TOKEN: ${{ github.token }}
           LOOKBACK: ${{ inputs.lookback-hours }}
-          SLUG: ${{ steps.app.outputs.app-slug }}
         run: |
           set -euo pipefail
           url="https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
           mkdir t && cd t && git init -q
-          uid=$(gh api "users/${SLUG}%5Bbot%5D" --jq .id)
-          git config user.name "${SLUG}[bot]"
-          git config user.email "${uid}+${SLUG}[bot]@users.noreply.github.com"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           if git fetch -q --depth 1 "$url" refs/heads/factory-telemetry 2>/dev/null; then
             git checkout -q -b factory-telemetry FETCH_HEAD
           else

@@ -60,4 +60,6 @@ jobs:
   telemetry:
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     uses: JonTrotter/SoftwareFactory/.github/workflows/telemetry.yml@{% endraw %}{{ factory_version }}{% raw %}
-    secrets: inherit{% endraw %}
+    permissions:
+      contents: write   # the collector pushes runs.jsonl with GITHUB_TOKEN
+      actions: read     # read run logs. No secrets: the collector uses only GITHUB_TOKEN{% endraw %}
