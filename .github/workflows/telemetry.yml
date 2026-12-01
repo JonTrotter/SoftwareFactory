@@ -65,15 +65,43 @@ jobs:
               --jq '.workflow_runs[].id' 2>/dev/null || true
           done | sort -u > runs.txt
           echo "runs to scan: $(wc -l < runs.txt)"
+          # Logs can contain text an agent or a PR controls, so a record is trusted only if:
+          #  - its line starts with the runner's timestamp, then exactly "factory-run-record: {"
+          #  - its role is one this job can produce (from the job's name, which the workflow file sets)
+          #  - it matches the schema (known fields only, typed, and runId and repo equal to this run)
+          #  - it's the LAST record for its role in the job. Record steps run after every AI step in a job,
+          #    so a forged line printed earlier is always superseded by the real one.
+          ROLE_RE='^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:.]+Z factory-run-record: \{'
           while read -r run; do
             [ -n "$run" ] || continue
-            for job in $(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/jobs?per_page=100" \
-                           --jq '.jobs[] | select(.conclusion != "skipped") | .id' 2>/dev/null); do
+            gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/jobs?per_page=100" \
+              --jq '.jobs[] | select(.conclusion != "skipped") | "\(.id)\t\(.name)"' 2>/dev/null > jobs.tsv || true
+            while IFS=$'\t' read -r job name; do
+              case "$name" in
+                "build / "*)        roles="build" ;;
+                "respond / "*)      roles="respond" ;;
+                "fix-checks / "*)   roles="fix-checks" ;;
+                "review / review")  roles="review,security-review" ;;
+                "conflicts / resolve"*) roles="resolve-conflicts" ;;
+                *) continue ;;
+              esac
               gh api "repos/$GITHUB_REPOSITORY/actions/jobs/$job/logs" 2>/dev/null \
-                | grep -o 'factory-run-record: {.*}' | sed 's/^factory-run-record: //' \
-                | jq -c --arg job "$job" '. + {jobId: ($job | tonumber)}' >> new.jsonl 2>/dev/null || true
-            done
+                | grep -E "$ROLE_RE" | sed -E 's/^[^ ]+ factory-run-record: //' \
+                | jq -c --arg job "$job" --arg run "$run" --arg repo "$GITHUB_REPOSITORY" --arg roles "$roles" '
+                    select(type == "object" and .v == 1 and .repo == $repo and .runId == ($run | tonumber)
+                           and (.role | type) == "string" and (.role as $r | ($roles | split(",")) | index($r)) != null)
+                    | {v, ts, repo, runId, sha, role, model, number, turns, costUsd, durationMs, isError, denials, jobStatus}
+                    | select((.ts | type) == "string" and (.ts | test("^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$"))
+                             and (.sha | type) == "string" and (.sha | test("^[0-9a-f]{40}$"))
+                             and (.model | type) == "string" and (.model | test("^[a-z0-9.-]{1,40}$"))
+                             and ([.number, .turns, .costUsd, .durationMs, .denials] | all(. == null or type == "number"))
+                             and (.isError == null or (.isError | type) == "boolean")
+                             and (.jobStatus | type) == "string" and (.jobStatus | test("^[a-z_]{1,20}$")))
+                    | .jobId = ($job | tonumber)' 2>/dev/null \
+                | jq -s -c 'group_by(.role) | map(last) | .[]' >> new.jsonl 2>/dev/null || true
+            done < jobs.tsv
           done < runs.txt
+          rm -f jobs.tsv
           echo "records found: $(wc -l < new.jsonl)"
           cat runs.jsonl new.jsonl | jq -s -c 'unique_by([.runId, .jobId, .role]) | sort_by(.ts) | .[]' > merged.jsonl
           mv merged.jsonl runs.jsonl

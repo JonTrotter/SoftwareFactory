@@ -141,22 +141,6 @@ jobs:
             3. End with your summary as your final message, and nothing else: it must start with the line
                "## Security review". Include the STRIDE table and a one-line verdict. A later step posts it.
             You start in the repo root, so don't use cd. Read-only tools only. Do not push, approve, resolve or merge.
-      # One structured line per AI run, picked up by telemetry.yml. Metrics only: no prompts, arguments or secrets.
-      - name: Record the security review run (factory telemetry)
-        if: always() && steps.trust.outputs.run == 'true'
-        env:
-          EXEC: ${{ steps.security.outputs.execution_file }}
-          ROLE: security-review
-          MODEL: opus
-          NUM: ${{ github.event.pull_request.number }}
-          STATUS: ${{ job.status }}
-        run: |
-          [ -n "$EXEC" ] && [ -f "$EXEC" ] || { echo "No execution file; nothing to record."; exit 0; }
-          jq -c --arg role "$ROLE" --arg model "$MODEL" --arg num "$NUM" --arg status "$STATUS"             --arg repo "$GITHUB_REPOSITORY" --arg run "$GITHUB_RUN_ID" --arg sha "$GITHUB_SHA"             '(if type == "array" then ([.[] | select(.type == "result")] | last) else . end) // {}
-             | {v: 1, ts: (now | todate), repo: $repo, runId: ($run | tonumber), sha: $sha, role: $role, model: $model,
-                number: (($num | tonumber?) // null), turns: .num_turns, costUsd: .total_cost_usd,
-                durationMs: .duration_ms, isError: .is_error, denials: ((.permission_denials // []) | length),
-                jobStatus: $status}' "$EXEC" | sed 's/^/factory-run-record: /'
       - name: Post the security review
         if: steps.trust.outputs.run == 'true'
         env:
@@ -227,6 +211,23 @@ jobs:
           # Tool name, plus the Write path or the first two words of a Bash command. Never full arguments.
           jq -r '.[]? | select(.type == "result") | .permission_denials[]? |
             .tool_name + " " + ((.tool_input.file_path // ((.tool_input.command // "") | split(" ")[0:2] | join(" "))) | tostring)'             "$EXEC" 2>/dev/null | sort | uniq -c | sed 's/^/denied: /' || true
+      # Printed after every AI step in this job, so it's the last word on its role (telemetry.yml keeps the last).
+      # One structured line per AI run, picked up by telemetry.yml. Metrics only: no prompts, arguments or secrets.
+      - name: Record the security review run (factory telemetry)
+        if: always() && steps.trust.outputs.run == 'true'
+        env:
+          EXEC: ${{ steps.security.outputs.execution_file }}
+          ROLE: security-review
+          MODEL: opus
+          NUM: ${{ github.event.pull_request.number }}
+          STATUS: ${{ job.status }}
+        run: |
+          [ -n "$EXEC" ] && [ -f "$EXEC" ] || { echo "No execution file; nothing to record."; exit 0; }
+          jq -c --arg role "$ROLE" --arg model "$MODEL" --arg num "$NUM" --arg status "$STATUS"             --arg repo "$GITHUB_REPOSITORY" --arg run "$GITHUB_RUN_ID" --arg sha "$GITHUB_SHA"             '(if type == "array" then ([.[] | select(.type == "result")] | last) else . end) // {}
+             | {v: 1, ts: (now | todate), repo: $repo, runId: ($run | tonumber), sha: $sha, role: $role, model: $model,
+                number: (($num | tonumber?) // null), turns: .num_turns, costUsd: .total_cost_usd,
+                durationMs: .duration_ms, isError: .is_error, denials: ((.permission_denials // []) | length),
+                jobStatus: $status}' "$EXEC" | sed 's/^/factory-run-record: /'
       # One structured line per AI run, picked up by telemetry.yml. Metrics only: no prompts, arguments or secrets.
       - name: Record the review run (factory telemetry)
         if: always()

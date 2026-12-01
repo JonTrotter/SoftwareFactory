@@ -4,6 +4,13 @@
 
 - **Factory run log.** Every AI job now prints one structured line at the end: role, model, turns, cost, duration, permission denials, outcome and PR or issue number. It contains metrics only, never prompts or arguments. The jobs are build, respond, fix-checks, review, the security review and conflict resolution.
 - **New reusable workflow `telemetry.yml`.** It's a no-AI collector on the scheduled sweep. It reads those lines from recent Actions logs, de-duplicates them, and appends them to `runs.jsonl` on an orphan `factory-telemetry` branch. GitHub is the storage, so there's no database or service. Projects can bake a snapshot into their build, for example a "Built by Bots" page.
+- **Logs aren't trusted.** Job logs can contain text that an agent or a PR controls, so the collector only accepts a record if all of these hold:
+  - Its line starts with the runner's timestamp and then the exact prefix.
+  - Its role is one that job can produce.
+  - It matches the schema: known fields only, type-checked, with `runId` and `repo` equal to the real run.
+  - It's the last record for that role in the job.
+
+  Record steps run after every AI step, so a forged earlier line is always superseded. This came from a security review.
 - The template's `factory.yml` gains a `telemetry` job (schedule and `workflow_dispatch`). The factory repo records its own runs too.
 
 ## 0.5.5 (2026-12-01)
