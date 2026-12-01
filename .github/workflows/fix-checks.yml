@@ -189,3 +189,21 @@ jobs:
           jq -r '.[]? | select(.type == "result") | .permission_denials[]? |
             .tool_name + " " + ((.tool_input.file_path // ((.tool_input.command // "") | split(" ")[0:2] | join(" "))) | tostring)'             "$EXEC" 2>/dev/null | sort | uniq -c | sed 's/^/denied: /' || true
           if [ "${n:-0}" -gt 0 ]; then echo "::warning::The builder had $n tool call(s) denied"; fi
+      # One structured line per AI run, picked up by telemetry.yml. Metrics only: no prompts, arguments or secrets.
+      - name: Record the fix-checks run (factory telemetry)
+        if: always() && steps.pr.outputs.go == 'true'
+        env:
+          EXEC: ${{ steps.builder.outputs.execution_file }}
+          ROLE: fix-checks
+          MODEL: opus
+          NUM: ${{ steps.pr.outputs.number }}
+          STATUS: ${{ job.status }}
+          BASH_ENV: ""   # an agent can't make this step source its file through $GITHUB_ENV
+          ENV: ""
+        run: |
+          [ -n "$EXEC" ] && [ -f "$EXEC" ] || { echo "No execution file; nothing to record."; exit 0; }
+          jq -c --arg role "$ROLE" --arg model "$MODEL" --arg num "$NUM" --arg status "$STATUS"             --arg repo "$GITHUB_REPOSITORY" --arg run "$GITHUB_RUN_ID" --arg sha "$GITHUB_SHA"             '(if type == "array" then ([.[] | select(.type == "result")] | last) else . end) // {}
+             | {v: 1, ts: (now | todate), repo: $repo, runId: ($run | tonumber), sha: $sha, role: $role, model: $model,
+                number: (($num | tonumber?) // null), turns: .num_turns, costUsd: .total_cost_usd,
+                durationMs: .duration_ms, isError: .is_error, denials: ((.permission_denials // []) | length),
+                jobStatus: $status}' "$EXEC" | sed 's/^/factory-run-record: /'

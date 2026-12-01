@@ -55,4 +55,13 @@ jobs:
     with:
       factory-ref: {% endraw %}{{ factory_version }}{% raw %}
       max-rounds: {% endraw %}{{ review_max_rounds }}{% raw %}
-    secrets: inherit{% endraw %}
+    secrets: inherit
+
+  telemetry:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    uses: JonTrotter/SoftwareFactory/.github/workflows/telemetry.yml@{% endraw %}{{ factory_version }}{% raw %}
+    permissions:
+      contents: read
+      actions: read     # read run logs
+    secrets:
+      TELEMETRY_DEPLOY_KEY: ${{ secrets.TELEMETRY_DEPLOY_KEY }}   # only this job gets it{% endraw %}

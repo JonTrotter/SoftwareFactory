@@ -3,7 +3,8 @@
 #   - If git can merge cleanly, a script pushes the merge. No AI is involved.
 #   - If there are real conflicts, the builder agent resolves them, runs the tests and pushes.
 #   - Conflicts in gated paths, or in a merge that would bring in workflow files (the builder App has no
-#     Workflows permission), go to a human with a needs-human label.
+#     Workflows permission), go to a human with the factory:conflict label. It is deliberately not needs-human:
+#     review responses and check fixing keep running, and the sweep removes the label once the PR merges cleanly.
 #   - After max-rounds attempts on one PR, it hands off the same way.
 # Merges, never rebases, so nobody's branch is force-pushed.
 #
@@ -47,7 +48,8 @@ jobs:
           app-id: ${{ secrets.BUILDER_APP_ID }}
           private-key: ${{ secrets.BUILDER_APP_PRIVATE_KEY }}
           permission-contents: read
-          permission-pull-requests: read
+          permission-pull-requests: write   # clear factory:conflict once a PR merges cleanly again
+          permission-issues: write
       - id: scan
         name: Find open same-repo PRs that conflict with their base
         env:
@@ -55,7 +57,7 @@ jobs:
         run: |
           set -euo pipefail
           owner=${GITHUB_REPOSITORY%/*}; repo=${GITHUB_REPOSITORY#*/}
-          q='query($o:String!,$r:String!){repository(owner:$o,name:$r){pullRequests(states:OPEN,first:50){nodes{number isDraft mergeable headRepositoryOwner{login}}}}}'
+          q='query($o:String!,$r:String!){repository(owner:$o,name:$r){pullRequests(states:OPEN,first:50){nodes{number isDraft mergeable headRepositoryOwner{login} labels(first:20){nodes{name}}}}}}'
           # GitHub computes mergeability lazily after a push, so UNKNOWN means "ask again shortly".
           for i in $(seq 1 12); do
             nodes=$(gh api graphql -f query="$q" -f o="$owner" -f r="$repo" --jq '.data.repository.pullRequests.nodes')
@@ -63,6 +65,10 @@ jobs:
             sleep 10
           done
           prs=$(jq -c --arg o "$owner" '[.[] | select(.headRepositoryOwner.login == $o and (.isDraft | not) and .mergeable == "CONFLICTING") | .number]' <<<"$nodes")
+          # A human (or the builder) resolved the conflict: lift the conflict handoff so the PR can finish normally.
+          for n in $(jq -r '.[] | select(.mergeable == "MERGEABLE" and any(.labels.nodes[]; .name == "factory:conflict")) | .number' <<<"$nodes"); do
+            gh pr edit "$n" --repo "$GITHUB_REPOSITORY" --remove-label factory:conflict && echo "cleared factory:conflict on #$n"
+          done
           echo "conflicting PRs: $prs"
           echo "prs=$prs" >> "$GITHUB_OUTPUT"
 
@@ -111,7 +117,8 @@ jobs:
           if jq -e --arg s "$sha" 'any(.[]; startswith("<!-- factory-resolve-conflicts handoff") and contains("sha=" + $s))' <<<"$comments" >/dev/null; then
             echo "This commit was already handed to a human; skipping."; go=false
           elif [ "$rounds" -ge "$MAX" ]; then
-            gh pr edit "$PR" --repo "$GITHUB_REPOSITORY" --add-label needs-human
+            gh label create factory:conflict --repo "$GITHUB_REPOSITORY" --color D93F0B --description "Merge conflict handed to a human; cleared automatically once the PR merges cleanly" 2>/dev/null || true
+            gh pr edit "$PR" --repo "$GITHUB_REPOSITORY" --add-label factory:conflict
             gh pr comment "$PR" --repo "$GITHUB_REPOSITORY" --body "<!-- factory-resolve-conflicts handoff sha=$sha -->
           **Still conflicting after $MAX resolution attempts.** Handing this to a human."
             go=false
@@ -143,7 +150,8 @@ jobs:
           mark() { gh pr comment "$PR" --repo "$GITHUB_REPOSITORY" --body "<!-- factory-resolve-conflicts round=$n -->
           $1"; }
           handoff() {
-            gh pr edit "$PR" --repo "$GITHUB_REPOSITORY" --add-label needs-human
+            gh label create factory:conflict --repo "$GITHUB_REPOSITORY" --color D93F0B --description "Merge conflict handed to a human; cleared automatically once the PR merges cleanly" 2>/dev/null || true
+            gh pr edit "$PR" --repo "$GITHUB_REPOSITORY" --add-label factory:conflict
             gh pr comment "$PR" --repo "$GITHUB_REPOSITORY" --body "<!-- factory-resolve-conflicts handoff sha=$(git rev-parse HEAD) -->
           $1"
             echo "ai=false" >> "$GITHUB_OUTPUT"; exit 0
@@ -280,3 +288,21 @@ jobs:
           else
             echo "::warning::The branch still doesn't contain $BASE, or it has conflict markers. The next run tries again, up to the round limit."
           fi
+      # One structured line per AI run, picked up by telemetry.yml. Metrics only: no prompts, arguments or secrets.
+      - name: Record the conflict resolution run (factory telemetry)
+        if: always() && steps.merge.outputs.ai == 'true'
+        env:
+          EXEC: ${{ runner.temp }}/resolve-result.json
+          ROLE: resolve-conflicts
+          MODEL: opus
+          NUM: ${{ matrix.pr }}
+          STATUS: ${{ job.status }}
+          BASH_ENV: ""   # an agent can't make this step source its file through $GITHUB_ENV
+          ENV: ""
+        run: |
+          [ -n "$EXEC" ] && [ -f "$EXEC" ] || { echo "No execution file; nothing to record."; exit 0; }
+          jq -c --arg role "$ROLE" --arg model "$MODEL" --arg num "$NUM" --arg status "$STATUS"             --arg repo "$GITHUB_REPOSITORY" --arg run "$GITHUB_RUN_ID" --arg sha "$GITHUB_SHA"             '(if type == "array" then ([.[] | select(.type == "result")] | last) else . end) // {}
+             | {v: 1, ts: (now | todate), repo: $repo, runId: ($run | tonumber), sha: $sha, role: $role, model: $model,
+                number: (($num | tonumber?) // null), turns: .num_turns, costUsd: .total_cost_usd,
+                durationMs: .duration_ms, isError: .is_error, denials: ((.permission_denials // []) | length),
+                jobStatus: $status}' "$EXEC" | sed 's/^/factory-run-record: /'

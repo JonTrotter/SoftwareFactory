@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.6.0 (2026-12-01)
+
+- **Factory run log.** Every AI job now prints one structured line at the end: role, model, turns, cost, duration, permission denials, outcome and PR or issue number. It contains metrics only, never prompts or arguments. The jobs are build, respond, fix-checks, review, the security review and conflict resolution.
+- **New reusable workflow `telemetry.yml`.** It's a no-AI collector on the scheduled sweep. It reads those lines from recent Actions logs, de-duplicates them, and appends them to `runs.jsonl` on an orphan `factory-telemetry` branch. GitHub is the storage, so there's no database or service. Projects can bake a snapshot into their build, for example a "Built by Bots" page.
+- **Logs aren't trusted.** Job logs can contain text that an agent or a PR controls, so the collector only accepts a record if all of these hold:
+  - Its line starts with the runner's timestamp and then the exact prefix.
+  - Its role is one that job can produce.
+  - It matches the schema: known fields only, type-checked, with `runId` and `repo` equal to the real run.
+  - It's the last record for that role in the job.
+
+  Record steps run after every AI step, so a forged earlier line is always superseded. This came from a security review.
+- **What's authoritative, and what's self-reported.** `jobStatus` and `durationMs` are overwritten by the collector from the Actions API: the job's real conclusion and its wall time. `turns`, `costUsd`, `isError` and `denials` come from the job itself. An agent with Bash shares the runner, so a prompt-injected agent could misreport its *own* run's numbers, and only those. Projects should label those figures as self-reported. Record steps run with `BASH_ENV` and `ENV` emptied, so an agent can't hijack them through `$GITHUB_ENV`. Only same-repo runs are collected, and future timestamps are rejected.
+- **Only the collector can write the run log.** It pushes over SSH with a dedicated write deploy key (secret `TELEMETRY_DEPLOY_KEY`, passed only to the telemetry job), not the builder App. A ruleset on `factory-telemetry` lets only deploy keys update the branch, so a prompt-injected builder, which holds the builder App's contents:write token, can't rewrite history. Personal-account repos can't make GitHub Actions a ruleset bypass actor, so `GITHUB_TOKEN` isn't an option. Setup: `docs/setup/github-apps.md`, step 6a. This came from a security review.
+- The template's `factory.yml` gains a `telemetry` job (schedule and `workflow_dispatch`). The factory repo records its own runs too.
+
+## 0.5.5 (2026-12-01)
+
+- **Conflict handoffs no longer freeze a PR.** A conflict the builder couldn't push (workflow files, gated paths, or the round limit) used to add `needs-human`. That label also stops the respond loop, check fixing and auto-merge, so after a human resolved the conflict, the PR stayed stuck until someone removed the label. A security finding on one PR sat unanswered for hours this way.
+  - Conflict handoffs now use their own label, `factory:conflict`, which is created if needed. The other loops keep running.
+  - The scan removes the label automatically once GitHub reports the PR as mergeable again.
+
 ## 0.5.4 (2026-12-01)
 
 - **Dependabot ignores semver-major updates for Cargo and npm** in the template. A project's first Dependabot run opened 7 major bumps at once (react-router, reqwest, rand and others). Majors usually need code changes, so they should be planned changes with a spec, not auto-merging chores. Minor and patch updates still arrive, grouped, after the 7-day cooldown. Majors are still allowed for GitHub Actions, which are gated anyway.
