@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.1 (2026-12-01)
+
+- **Builders finish in the foreground.** A build ended its turn while `docker compose up` was still starting ("I'll run the E2E suite once it's up"). The runner was destroyed, and nothing had been pushed (human-help-desk#75). The build, respond and fix-checks prompts now say: run every command in the foreground, never start background work or end the turn with something still running, push after each passing commit, and open the PR before stopping.
+
 ## 0.6.0 (2026-12-01)
 
 - **Factory run log.** Every AI job now prints one structured line at the end: role, model, turns, cost, duration, permission denials, outcome and PR or issue number. It contains metrics only, never prompts or arguments. The jobs are build, respond, fix-checks, review, the security review and conflict resolution.
