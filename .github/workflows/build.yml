@@ -36,7 +36,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           persist-credentials: false
       - id: change
@@ -51,7 +51,7 @@ jobs:
           [ -n "$dir" ] || { echo "::error::No approved change folder for $id on the default branch"; exit 1; }
           echo "id=$id" >> "$GITHUB_OUTPUT"; echo "dir=$dir" >> "$GITHUB_OUTPUT"
       - id: app
-        uses: actions/create-github-app-token@v3
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
           app-id: ${{ secrets.BUILDER_APP_ID }}
           private-key: ${{ secrets.BUILDER_APP_PRIVATE_KEY }}
@@ -61,14 +61,14 @@ jobs:
       # The factory marketplace is private and claude-code-action's clone has no credentials,
       # so check it out at the pinned ref with a read-only token and load the plugins locally.
       - id: factory-token
-        uses: actions/create-github-app-token@v3
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
           app-id: ${{ secrets.BUILDER_APP_ID }}
           private-key: ${{ secrets.BUILDER_APP_PRIVATE_KEY }}
           owner: JonTrotter
           repositories: SoftwareFactory
           permission-contents: read
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           repository: JonTrotter/SoftwareFactory
           ref: ${{ inputs.factory-ref }}
@@ -84,7 +84,7 @@ jobs:
           SLUG: ${{ steps.app.outputs.app-slug }}
         run: echo "id=$(gh api "users/${SLUG}%5Bbot%5D" --jq .id)" >> "$GITHUB_OUTPUT"
       - id: builder
-        uses: anthropics/claude-code-action@v1
+        uses: anthropics/claude-code-action@b316733c35db57a22f891345e735bf74e2ed4ac8 # v1.0.291
         env:
           FACTORY_ROLE: builder   # turns on the gated-path guard hook
         with:
