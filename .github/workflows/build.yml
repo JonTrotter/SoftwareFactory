@@ -92,6 +92,8 @@ jobs:
           github_token: ${{ steps.app.outputs.token }}
           bot_id: ${{ steps.who.outputs.id }}
           bot_name: ${{ steps.app.outputs.app-slug }}[bot]
+          # A build resumed after a usage-limit pause is labeled by the builder App itself. Allow exactly that bot.
+          allowed_bots: ${{ steps.app.outputs.app-slug }}
           plugin_marketplaces: ${{ runner.temp }}/factory
           plugins: |
             factory-core@software-factory
@@ -144,6 +146,15 @@ jobs:
             sed 's/^/> /' "$msg"
           } > "$msg.body"
           gh issue comment "$ISSUE" --repo "$GITHUB_REPOSITORY" --body-file "$msg.body"
+          # A usage limit isn't a build problem: the Claude subscription is shared, and it resets. Label it
+          # factory:paused, and resolve-conflicts' scheduled sweep restarts the build later (human-help-desk#35).
+          if grep -qiE "hit your .*limit|usage limit|rate limit" "$msg"; then
+            gh label create factory:paused --repo "$GITHUB_REPOSITORY" --color FBCA04 \
+              --description "Stopped by the Claude usage limit; the scheduled sweep resumes it" 2>/dev/null || true
+            gh issue edit "$ISSUE" --repo "$GITHUB_REPOSITORY" --add-label factory:paused --remove-label factory:build
+            echo "::warning::The build hit the Claude usage limit. Labeled factory:paused for the scheduled sweep to resume."
+            exit 1
+          fi
           gh issue edit "$ISSUE" --repo "$GITHUB_REPOSITORY" --add-label needs-human
           echo "::error::The build ended without a PR for factory/$ID"
           exit 1
