@@ -103,7 +103,21 @@ jobs:
           done < runs.txt
           rm -f jobs.tsv
           echo "records found: $(wc -l < new.jsonl)"
-          cat runs.jsonl new.jsonl | jq -s -c 'unique_by([.runId, .jobId, .role]) | sort_by(.ts) | .[]' > merged.jsonl
+          # Re-validate EVERYTHING, not just new records. The branch is writable by the builder App, and so by a
+          # prompt-injected builder agent, so existing lines get the same schema check: allowlisted, typed fields,
+          # this repo only, and the known roles. Then de-duplicate, and keep the newest 20,000.
+          cat runs.jsonl new.jsonl | jq -R -c --arg repo "$GITHUB_REPOSITORY" 'fromjson?
+              | select(type == "object" and .v == 1 and .repo == $repo
+                       and (.role | IN("build", "respond", "fix-checks", "review", "security-review", "resolve-conflicts")))
+              | {v, ts, repo, runId, jobId, sha, role, model, number, turns, costUsd, durationMs, isError, denials, jobStatus}
+              | select((.ts | type) == "string" and (.ts | test("^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$"))
+                       and (.sha | type) == "string" and (.sha | test("^[0-9a-f]{40}$"))
+                       and (.model | type) == "string" and (.model | test("^[a-z0-9.-]{1,40}$"))
+                       and ([.runId, .jobId] | all(type == "number"))
+                       and ([.number, .turns, .costUsd, .durationMs, .denials] | all(. == null or type == "number"))
+                       and (.isError == null or (.isError | type) == "boolean")
+                       and (.jobStatus | type) == "string" and (.jobStatus | test("^[a-z_]{1,20}$")))' \
+            | jq -s -c 'unique_by([.runId, .jobId, .role]) | sort_by(.ts) | .[-20000:] | .[]' > merged.jsonl
           mv merged.jsonl runs.jsonl
           rm -f new.jsonl runs.txt
           git add README.md runs.jsonl
