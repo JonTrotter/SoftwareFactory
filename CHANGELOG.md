@@ -3,6 +3,7 @@
 ## 0.5.3 (2026-12-01)
 
 - **The reviewer prompt says plainly that it can reply in threads.** On human-help-desk#39, the reviewer verified both fixes in its summary but believed its read-only tools couldn't post thread replies. So settle had no "Verified in" reply to act on, and the threads stayed open. The prompt now names the mutation (`addPullRequestReviewThreadReply`) and where to get the head SHA from.
+- The template's `dependabot.yml` comment no longer says everything is "SHA-pinned". Factory references use release tags, made immutable by a ruleset in SoftwareFactory with no bypass actors (human-help-desk#41).
 
 ## 0.5.2 (2026-12-01)
 
