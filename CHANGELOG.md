@@ -2,11 +2,13 @@
 
 ## 0.5.1 (2026-12-01)
 
-- **Builds survive the usage limit.** The Claude subscription is shared between Jon's sessions and the factory. When it ran out, a build ended with "You've hit your 5-hour limit", and it was labeled `needs-human` (human-help-desk#35).
-  - Now `build.yml` recognizes a usage-limit message and labels the issue `factory:paused` instead, creating the label if needed.
-  - The scheduled sweep has a new `resume` job, which runs every 3 hours and on demand. It swaps `factory:paused` back to `factory:build`, which starts the build again. If the limit hasn't reset, the build pauses again until the next sweep.
-  - `build.yml` allows exactly the builder App as the triggering actor, because the resume is the App's own label event.
-- **Known gap:** a review that fails on the usage limit isn't re-run automatically, because re-running needs Actions write. The next push to the PR re-runs it, or a human re-runs the failed job.
+- **A usage-limit stop isn't a build failure.** The Claude subscription is shared between Jon's sessions and the factory. When it ran out, a build ended with "You've hit your 5-hour limit", and it was labeled `needs-human` (human-help-desk#35).
+  - Now `build.yml` labels the issue `factory:paused` instead, creating the label if needed.
+  - It decides from structured execution-file fields: `is_error` plus an anchored match on the CLI's own message. It never greps text the model wrote.
+  - A human resumes the build by re-adding `factory:build`, so builds are still only dispatched by a person.
+- **Dropped after security review (SoftwareFactory#21):**
+  - an automatic resume sweep, because model text could fake a pause and loop forever
+  - `allowed_bots` on `build.yml`, because any agent holding the builder token could start builds
 
 ## 0.5.0 (2026-11-30)
 

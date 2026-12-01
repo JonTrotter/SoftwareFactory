@@ -35,32 +35,6 @@ permissions:
   contents: read
 
 jobs:
-  # Builds stopped by the shared Claude usage limit are labeled factory:paused (build.yml). On the scheduled
-  # sweep, put factory:build back on them: that label event starts the build again. If the limit hasn't
-  # reset yet, build.yml pauses it again and the next sweep tries again. No AI runs in this job.
-  resume:
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    steps:
-      - id: app
-        uses: actions/create-github-app-token@v3
-        with:
-          app-id: ${{ secrets.BUILDER_APP_ID }}
-          private-key: ${{ secrets.BUILDER_APP_PRIVATE_KEY }}
-          permission-issues: write
-      - name: Resume builds paused by the usage limit
-        env:
-          GH_TOKEN: ${{ steps.app.outputs.token }}
-        run: |
-          set -euo pipefail
-          for n in $(gh issue list --repo "$GITHUB_REPOSITORY" --state open --label factory:paused --json number --jq '.[].number'); do
-            gh issue edit "$n" --repo "$GITHUB_REPOSITORY" --remove-label factory:paused
-            gh issue edit "$n" --repo "$GITHUB_REPOSITORY" --add-label factory:build
-            gh issue comment "$n" --repo "$GITHUB_REPOSITORY" --body "Resuming the build after a usage-limit pause."
-            echo "resumed #$n"
-          done
-
   scan:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
