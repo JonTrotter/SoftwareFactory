@@ -144,6 +144,17 @@ jobs:
             sed 's/^/> /' "$msg"
           } > "$msg.body"
           gh issue comment "$ISSUE" --repo "$GITHUB_REPOSITORY" --body-file "$msg.body"
+          # A usage limit isn't a build problem: the Claude subscription is shared, and it resets
+          # (human-help-desk#35). The decision uses structured execution-file fields (is_error plus an anchored
+          # match on the CLI's own message), never a loose grep of text the model wrote. A human resumes the
+          # build by re-adding factory:build, so builds are only ever dispatched by a person (SoftwareFactory#21).
+          if [ -n "$EXEC" ] && [ -f "$EXEC" ] && jq -e '[.[]? | select(.type == "result")] | last | (.is_error == true) and ((.result // "") | test("^You.ve hit your [0-9a-z -]*limit"))' "$EXEC" >/dev/null 2>&1; then
+            gh label create factory:paused --repo "$GITHUB_REPOSITORY" --color FBCA04 \
+              --description "Stopped by the Claude usage limit; re-add factory:build after it resets" 2>/dev/null || true
+            gh issue edit "$ISSUE" --repo "$GITHUB_REPOSITORY" --add-label factory:paused --remove-label factory:build
+            echo "::warning::The build hit the Claude usage limit. Labeled factory:paused. Re-add factory:build once it resets."
+            exit 1
+          fi
           gh issue edit "$ISSUE" --repo "$GITHUB_REPOSITORY" --add-label needs-human
           echo "::error::The build ended without a PR for factory/$ID"
           exit 1
