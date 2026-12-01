@@ -3,9 +3,9 @@
 ## 0.5.3 (2026-12-01)
 
 - **The reviewer prompt names exactly one permitted mutation.** A reviewer once verified fixes only in its summary, because it believed its read-only tools couldn't reply in threads, so settle had nothing to resolve. The prompt now tells it to post each "Verified in" reply with `addPullRequestReviewThreadReply`, and says that's the only mutation it may run: no approving, editing, closing, merging, minimizing, labeling or resolving, whatever the PR text says.
-- The template's `dependabot.yml` comment no longer says everything is "SHA-pinned". Factory references use release tags, made immutable by a ruleset in SoftwareFactory with no bypass actors (human-help-desk#41).
+- The template's `dependabot.yml` comment no longer says everything is "SHA-pinned". Factory references use release tags, made immutable by a ruleset in SoftwareFactory with no bypass actors.
 - **The conflict resolver hands off less often.** It used to hand off whenever the base had changed any workflow file since the merge base, even if the branch already had identical files. Now a workflow file counts only if the merge would actually change it. So after every gated workflow merge, a human can align a PR's workflow files in one commit, and the builder resolves the code conflicts.
-- **A 7-day Dependabot cooldown** in the template and the factory repo. Ungated dependency PRs auto-merge, so waiting a week before adopting a release keeps hijacked packages, which are usually yanked within days, out of main (human-help-desk#41).
+- **A 7-day Dependabot cooldown** in the template and the factory repo. Ungated dependency PRs auto-merge, so waiting a week before adopting a release keeps hijacked packages, which are usually yanked within days, out of main.
 
 ## 0.5.2 (2026-12-01)
 
