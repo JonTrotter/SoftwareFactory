@@ -23,10 +23,14 @@ on:
 
 # Only this collector can write the run log. It pushes as a dedicated telemetry App, the only bypass actor on
 # the `factory-telemetry` ruleset. The builder App holds contents:write, so without the ruleset a prompt-injected
-# builder could rewrite history. The telemetry App has Contents only and no Workflows permission, so even a
-# leaked key can't add or change a workflow, and the main ruleset still blocks it there. AI jobs never receive
-# its key, and workflow files are gated. (Personal-account repos can't list GitHub Actions as a bypass actor,
-# and a write deploy key can push workflow files, so neither is used.)
+# builder could rewrite history. AI jobs never receive the telemetry App's key, and workflow files are gated.
+#
+# Residual risk if that key leaks: the App has Contents:write (no Workflows) on every repo it's installed on.
+# The holder could push non-workflow files or tags to unprotected refs there, though never to main (main
+# ruleset) or .github/workflows/. So the App is installed only on projects, never on SoftwareFactory, whose
+# release tags projects run. In projects, a pushed branch is inert: no workflow runs on non-main pushes, and the
+# App can't open PRs. (Personal-account repos can't list GitHub Actions as a bypass actor, and a write deploy
+# key could also push workflow files, so neither is used.)
 permissions:
   contents: read
 
