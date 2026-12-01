@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.0 (2026-12-01)
+
+- **Factory run log.** Every AI job now prints one structured line at the end: role, model, turns, cost, duration, permission denials, outcome and PR or issue number. It contains metrics only, never prompts or arguments. The jobs are build, respond, fix-checks, review, the security review and conflict resolution.
+- **New reusable workflow `telemetry.yml`.** It's a no-AI collector on the scheduled sweep. It reads those lines from recent Actions logs, de-duplicates them, and appends them to `runs.jsonl` on an orphan `factory-telemetry` branch. GitHub is the storage, so there's no database or service. Projects can bake a snapshot into their build, for example a "Built by Bots" page.
+- The template's `factory.yml` gains a `telemetry` job (schedule and `workflow_dispatch`). The factory repo records its own runs too.
+
 ## 0.5.5 (2026-12-01)
 
 - **Conflict handoffs no longer freeze a PR.** A conflict the builder couldn't push (workflow files, gated paths, or the round limit) used to add `needs-human`. That label also stops the respond loop, check fixing and auto-merge, so after a human resolved the conflict, the PR stayed stuck until someone removed the label. A security finding on one PR sat unanswered for hours this way.

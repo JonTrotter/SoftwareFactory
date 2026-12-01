@@ -1,0 +1,85 @@
+# Factory run log (Q83 in Human Help Desk's terms: log every agent run's model, turns, cost and outcome).
+#
+# Every AI job prints one line, "factory-run-record: {json}" (metrics only, no prompts or arguments). This no-AI job
+# reads those lines from recent Actions logs and appends them to runs.jsonl on the `factory-telemetry` branch.
+# The branch is an orphan, so it never touches the project's code. GitHub is the storage again: no database and
+# no extra service. A project can bake a snapshot of runs.jsonl into its build, for example a "Built by Bots" page.
+#
+# A project calls this from factory.yml on its schedule (and on workflow_dispatch).
+name: factory-telemetry
+
+on:
+  workflow_call:
+    inputs:
+      lookback-hours:
+        description: How far back to look for completed runs. Overlap is harmless, because records are de-duplicated.
+        type: number
+        default: 30
+    secrets:
+      BUILDER_APP_ID:
+        required: true
+      BUILDER_APP_PRIVATE_KEY:
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  collect:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    concurrency:
+      group: factory-telemetry
+      cancel-in-progress: false
+    steps:
+      - id: app
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          app-id: ${{ secrets.BUILDER_APP_ID }}
+          private-key: ${{ secrets.BUILDER_APP_PRIVATE_KEY }}
+          permission-contents: write   # push to the factory-telemetry branch only
+          permission-actions: read     # read run logs
+      - name: Collect run records into factory-telemetry/runs.jsonl
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          LOOKBACK: ${{ inputs.lookback-hours }}
+          SLUG: ${{ steps.app.outputs.app-slug }}
+        run: |
+          set -euo pipefail
+          url="https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          mkdir t && cd t && git init -q
+          uid=$(gh api "users/${SLUG}%5Bbot%5D" --jq .id)
+          git config user.name "${SLUG}[bot]"
+          git config user.email "${uid}+${SLUG}[bot]@users.noreply.github.com"
+          if git fetch -q --depth 1 "$url" factory-telemetry 2>/dev/null; then
+            git checkout -q -b factory-telemetry FETCH_HEAD
+          else
+            git checkout -q --orphan factory-telemetry
+            printf '%s\n' "# Factory run log" "" "One JSON line per AI run, collected from Actions logs by the factory's telemetry workflow." "Fields: ts, repo, runId, jobId, sha, role, model, number (PR or issue), turns, costUsd, durationMs, isError, denials, jobStatus." > README.md
+          fi
+          touch runs.jsonl
+          since=$(date -u -d "-${LOOKBACK} hours" +%Y-%m-%dT%H:%M:%SZ)
+          : > new.jsonl
+          for wf in factory.yml factory-fix.yml; do
+            gh api "repos/$GITHUB_REPOSITORY/actions/workflows/$wf/runs?status=completed&created=%3E%3D$since&per_page=100" \
+              --jq '.workflow_runs[].id' 2>/dev/null || true
+          done | sort -u > runs.txt
+          echo "runs to scan: $(wc -l < runs.txt)"
+          while read -r run; do
+            [ -n "$run" ] || continue
+            for job in $(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/jobs?per_page=100" \
+                           --jq '.jobs[] | select(.conclusion != "skipped") | .id' 2>/dev/null); do
+              gh api "repos/$GITHUB_REPOSITORY/actions/jobs/$job/logs" 2>/dev/null \
+                | grep -o 'factory-run-record: {.*}' | sed 's/^factory-run-record: //' \
+                | jq -c --arg job "$job" '. + {jobId: ($job | tonumber)}' >> new.jsonl 2>/dev/null || true
+            done
+          done < runs.txt
+          echo "records found: $(wc -l < new.jsonl)"
+          cat runs.jsonl new.jsonl | jq -s -c 'unique_by([.runId, .jobId, .role]) | sort_by(.ts) | .[]' > merged.jsonl
+          mv merged.jsonl runs.jsonl
+          rm -f new.jsonl runs.txt
+          git add README.md runs.jsonl
+          if git diff --cached --quiet; then echo "No new records."; exit 0; fi
+          git commit -qm "telemetry: $(wc -l < runs.jsonl) runs recorded"
+          git push -q "$url" HEAD:factory-telemetry
+          echo "runs.jsonl now has $(wc -l < runs.jsonl) records."
