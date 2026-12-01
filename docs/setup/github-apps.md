@@ -80,7 +80,7 @@ Then delete the downloaded `.pem` files, or move them somewhere safe. GitHub can
 
 The telemetry collector writes `runs.jsonl` to the `factory-telemetry` branch. Only it may write there: the builder App holds contents:write, so a prompt-injected builder could otherwise rewrite the run log. A dedicated App is used because a write deploy key could push workflow files, and personal-account repos can't make GitHub Actions a ruleset bypass actor.
 
-1. Create a GitHub App named `<you>-factory-telemetry` as in step 1: no webhook, **Repository permissions → Contents: Read and write** and nothing else (no Workflows).
+1. Create one telemetry App **per project**, so a leaked key reaches only that project. Name it `<project>-factory-telemetry`, and set it up as in step 1: no webhook, **Repository permissions → Contents: Read and write** and nothing else (no Workflows).
 2. Install it on **only the projects that run the collector**, never on SoftwareFactory. The key can mint a token for every repo the App is installed on, and SoftwareFactory's release tags are what projects run.
 
    Residual risk if the key leaks: the holder can push non-workflow files or tags to unprotected refs in those projects. It can't push to `main` (main ruleset) or `.github/workflows/` (no Workflows permission). Keep project workflows off `push` events for branches other than `main`, so a pushed branch stays inert. The App can't open PRs.
