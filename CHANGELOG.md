@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.5 (2026-12-01)
+
+- **Conflict handoffs no longer freeze a PR.** A conflict the builder couldn't push (workflow files, gated paths, or the round limit) used to add `needs-human`. That label also stops the respond loop, check fixing and auto-merge, so after a human resolved the conflict, the PR stayed stuck until someone removed the label. A security finding on one PR sat unanswered for hours this way.
+  - Conflict handoffs now use their own label, `factory:conflict`, which is created if needed. The other loops keep running.
+  - The scan removes the label automatically once GitHub reports the PR as mergeable again.
+
 ## 0.5.4 (2026-12-01)
 
 - **Dependabot ignores semver-major updates for Cargo and npm** in the template. A project's first Dependabot run opened 7 major bumps at once (react-router, reqwest, rand and others). Majors usually need code changes, so they should be planned changes with a spec, not auto-merging chores. Minor and patch updates still arrive, grouped, after the 7-day cooldown. Majors are still allowed for GitHub Actions, which are gated anyway.
