@@ -87,7 +87,7 @@ jobs:
               esac
               gh api "repos/$GITHUB_REPOSITORY/actions/jobs/$job/logs" 2>/dev/null \
                 | grep -E "$ROLE_RE" | sed -E 's/^[^ ]+ factory-run-record: //' \
-                | jq -c --arg job "$job" --arg run "$run" --arg repo "$GITHUB_REPOSITORY" --arg roles "$roles" '
+                | jq -R -c --arg job "$job" --arg run "$run" --arg repo "$GITHUB_REPOSITORY" --arg roles "$roles" 'fromjson? |
                     select(type == "object" and .v == 1 and .repo == $repo and .runId == ($run | tonumber)
                            and (.role | type) == "string" and (.role as $r | ($roles | split(",")) | index($r)) != null)
                     | {v, ts, repo, runId, sha, role, model, number, turns, costUsd, durationMs, isError, denials, jobStatus}
