@@ -183,7 +183,10 @@ jobs:
             1. Re-check your open threads first. List the PR's review threads with `gh api graphql`. For each
                unresolved thread that ${{ steps.app.outputs.app-slug }}[bot] started, check the current code.
                If the finding is fully fixed, reply starting exactly with "Verified in <short sha>". A later step
-               resolves those threads, so don't resolve anything yourself. If it isn't fully fixed, reply saying
+               resolves those threads, so don't resolve anything yourself. You *can* reply: `gh api graphql` is
+               allowed for mutations too. Use `addPullRequestReviewThreadReply`, and take the short sha from
+               `gh pr view --json headRefOid`. Verifying only in your summary leaves the thread open
+               (human-help-desk#39). If it isn't fully fixed, reply saying
                what's still wrong, without starting with "Verified".
                If the author replied with a reason not to change, accept it only if it holds up against the
                spec and AGENTS.md. Never resolve a thread someone else started. Threads that start with
