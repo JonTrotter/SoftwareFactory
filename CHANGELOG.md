@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.2 (2026-12-01)
+
+- **Every action is pinned to a full commit SHA**, with a version comment: `actions/checkout`, `actions/create-github-app-token`, `actions/setup-node` and `anthropics/claude-code-action`. A moved tag can't change what the factory runs, as in the tj-actions incident. This came from the security review of human-help-desk#39.
+- **Dependabot** keeps the pins current. The factory repo gets a `.github/dependabot.yml` for actions. The template adds one for actions, plus Cargo and npm for `rust-react` projects (minor and patch updates, grouped).
 ## 0.5.1 (2026-12-01)
 
 - **A usage-limit stop isn't a build failure.** The Claude subscription is shared between Jon's sessions and the factory. When it ran out, a build ended with "You've hit your 5-hour limit", and it was labeled `needs-human` (human-help-desk#35).

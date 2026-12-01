@@ -38,7 +38,7 @@ stack:
 factory_version:
   type: str
   help: Factory tag the project pins for reusable workflows
-  default: v0.5.1
+  default: v0.5.2
 builder_app_slug:
   type: str
   help: Slug of the builder GitHub App (the only bot allowed to trigger review)
