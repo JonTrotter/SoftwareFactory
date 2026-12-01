@@ -15,11 +15,16 @@ on:
         description: How far back to look for completed runs. Overlap is harmless, because records are de-duplicated.
         type: number
         default: 30
+    secrets:
+      TELEMETRY_DEPLOY_KEY:
+        description: SSH private key of a write deploy key. Only this job receives it.
+        required: true
 
-# Writes use this job's own GITHUB_TOKEN, not the builder App. The `factory-telemetry` ruleset lets only
-# GitHub Actions update the branch, so a prompt-injected builder (which holds the builder App's contents:write
-# token) can't rewrite the run log. Every other factory workflow keeps GITHUB_TOKEN at contents: read, and
-# workflow files are gated, so this collector is the only Actions job that can write here.
+# Only this collector can write the run log. It pushes over SSH with a dedicated deploy key, and the
+# `factory-telemetry` ruleset lets only deploy keys update the branch. The builder App holds contents:write,
+# so without the ruleset a prompt-injected builder could rewrite history. AI jobs never receive this secret,
+# and workflow files are gated. (Personal-account repos can't list GitHub Actions as a ruleset bypass actor,
+# which is why this isn't GITHUB_TOKEN.)
 permissions:
   contents: read
 
@@ -31,12 +36,13 @@ jobs:
       group: factory-telemetry
       cancel-in-progress: false
     permissions:
-      contents: write   # push to the factory-telemetry branch (the ruleset allows only GitHub Actions)
+      contents: read    # fetch the branch (the push uses the deploy key)
       actions: read     # read run logs
     steps:
       - name: Collect run records into factory-telemetry/runs.jsonl
         env:
           GH_TOKEN: ${{ github.token }}
+          DEPLOY_KEY: ${{ secrets.TELEMETRY_DEPLOY_KEY }}
           LOOKBACK: ${{ inputs.lookback-hours }}
         run: |
           set -euo pipefail
@@ -123,5 +129,11 @@ jobs:
           git add README.md runs.jsonl
           if git diff --cached --quiet; then echo "No new records."; exit 0; fi
           git commit -qm "telemetry: $(wc -l < runs.jsonl) runs recorded"
-          git push -q "$url" HEAD:refs/heads/factory-telemetry
+          # Push over SSH with the deploy key. GitHub's host keys come from the API over HTTPS, not from first use.
+          umask 077
+          printf '%s\n' "$DEPLOY_KEY" > "$RUNNER_TEMP/telemetry_key"
+          gh api meta --jq '.ssh_keys[] | "github.com " + .' > "$RUNNER_TEMP/known_hosts"
+          export GIT_SSH_COMMAND="ssh -i $RUNNER_TEMP/telemetry_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$RUNNER_TEMP/known_hosts"
+          git push -q "git@github.com:${GITHUB_REPOSITORY}.git" HEAD:refs/heads/factory-telemetry
+          rm -f "$RUNNER_TEMP/telemetry_key"
           echo "runs.jsonl now has $(wc -l < runs.jsonl) records."

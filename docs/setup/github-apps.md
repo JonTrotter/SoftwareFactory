@@ -78,14 +78,19 @@ Then delete the downloaded `.pem` files, or move them somewhere safe. GitHub can
 
 ## 6a. Protect the run-log branch (factory 0.6.0 and later)
 
-The telemetry collector writes `runs.jsonl` to the `factory-telemetry` branch with its own `GITHUB_TOKEN`. Only that job may write there. The builder App holds contents:write, so a prompt-injected builder could otherwise rewrite the run log. Create two rulesets in each project (Settings → Rules → Rulesets, or `gh api`; Claude can do this with your token):
+The telemetry collector writes `runs.jsonl` to the `factory-telemetry` branch. Only that job may write there. The builder App holds contents:write, so a prompt-injected builder could otherwise rewrite the run log. In each project:
+
+1. Generate a key pair: `ssh-keygen -t ed25519 -N "" -C factory-telemetry -f telemetry_key`.
+2. Add `telemetry_key.pub` as a deploy key with **write access** (Settings → Deploy keys), titled `factory-telemetry`.
+3. Add the contents of `telemetry_key` as the Actions secret `TELEMETRY_DEPLOY_KEY`, then delete both files.
+4. Create two rulesets (Settings → Rules → Rulesets):
 
 | Ruleset | Target | Rules | Bypass |
 | --- | --- | --- | --- |
-| factory-telemetry: only Actions writes | branch `refs/heads/factory-telemetry` | restrict creations, restrict updates, restrict deletions, block force pushes | the **GitHub Actions** app (integration 15368), always |
+| factory-telemetry: only the telemetry deploy key writes | branch `refs/heads/factory-telemetry` | restrict creations, updates and deletions; block force pushes | **Deploy keys**, always |
 | no factory-telemetry tag | tag `refs/tags/factory-telemetry` | restrict creations | none |
 
-The tag rule stops a tag with the same name from shadowing the branch when a build fetches `factory-telemetry`.
+Keep this the project's only write deploy key: the bypass covers every deploy key. The tag rule stops a tag with the same name from shadowing the branch when a build fetches `factory-telemetry`.
 
 ## 7. Tell Claude
 
