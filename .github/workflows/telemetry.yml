@@ -28,9 +28,12 @@ on:
 # Residual risk if that key leaks: the App has Contents:write (no Workflows) on every repo it's installed on.
 # The holder could push non-workflow files or tags to unprotected refs there, though never to main (main
 # ruleset) or .github/workflows/. So the App is installed only on projects, never on SoftwareFactory, whose
-# release tags projects run. In projects, a pushed branch is inert: no workflow runs on non-main pushes, and the
-# App can't open PRs. (Personal-account repos can't list GitHub Actions as a bypass actor, and a write deploy
-# key could also push workflow files, so neither is used.)
+# release tags projects run. In projects, a new branch is inert (no workflow runs on non-main pushes, and the
+# App can't open PRs), but a push to an open PR's head fires `pull_request` workflows (CI and review) on the
+# pushed content. That is a subset of what the builder App's key can already do (contents and PR write, held
+# by AI jobs), and this key is less exposed (no AI job ever receives it), so no extra guard is added.
+# (Personal-account repos can't list GitHub Actions as a bypass actor, and a write deploy key could also push
+# workflow files, so neither is used.)
 permissions:
   contents: read
 

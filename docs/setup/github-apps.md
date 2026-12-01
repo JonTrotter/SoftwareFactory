@@ -83,7 +83,7 @@ The telemetry collector writes `runs.jsonl` to the `factory-telemetry` branch. O
 1. Create one telemetry App **per project**, so a leaked key reaches only that project. Name it `<project>-factory-telemetry`, and set it up as in step 1: no webhook, **Repository permissions → Contents: Read and write** and nothing else (no Workflows).
 2. Install it on **only the projects that run the collector**, never on SoftwareFactory. The key can mint a token for every repo the App is installed on, and SoftwareFactory's release tags are what projects run.
 
-   Residual risk if the key leaks: the holder can push non-workflow files or tags to unprotected refs in those projects. It can't push to `main` (main ruleset) or `.github/workflows/` (no Workflows permission). Keep project workflows off `push` events for branches other than `main`, so a pushed branch stays inert. The App can't open PRs.
+   Residual risk if the key leaks: the holder can push non-workflow files or tags to unprotected refs in those projects. It can't push to `main` (main ruleset) or `.github/workflows/` (no Workflows permission). A new branch stays inert as long as project workflows stay off `push` events for branches other than `main`, and the App can't open PRs. **A push to an open PR's head does fire `pull_request` workflows** (CI and review) on the pushed content, so a human must still review what they merge. This is a subset of what the builder App's key already allows, and the telemetry key is less exposed, because no AI job receives it.
 3. Add its App ID and private key to each project as the Actions secrets `TELEMETRY_APP_ID` and `TELEMETRY_APP_PRIVATE_KEY`.
 4. Rulesets (Claude can create these with your token once the App exists):
 
@@ -93,6 +93,13 @@ The telemetry collector writes `runs.jsonl` to the `factory-telemetry` branch. O
 | no factory-telemetry tag | tag `refs/tags/factory-telemetry` | restrict creations | none |
 
 The tag rule stops a tag with the same name from shadowing the branch when a build fetches `factory-telemetry`.
+
+**Upgrading from 0.6.0 or 0.6.1**, which used a write deploy key:
+1. Delete the `factory-telemetry` deploy key (Settings → Deploy keys).
+2. Delete the `TELEMETRY_DEPLOY_KEY` Actions secret.
+3. In the `factory-telemetry` ruleset, replace the **Deploy keys** bypass with the telemetry App.
+
+Then confirm there are no write deploy keys left: `gh api repos/<owner>/<repo>/keys --jq '.[] | select(.read_only == false) | .title'` prints nothing.
 
 ## 7. Tell Claude
 
