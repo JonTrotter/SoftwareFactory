@@ -51,7 +51,7 @@ jobs:
           uid=$(gh api "users/${SLUG}%5Bbot%5D" --jq .id)
           git config user.name "${SLUG}[bot]"
           git config user.email "${uid}+${SLUG}[bot]@users.noreply.github.com"
-          if git fetch -q --depth 1 "$url" factory-telemetry 2>/dev/null; then
+          if git fetch -q --depth 1 "$url" refs/heads/factory-telemetry 2>/dev/null; then
             git checkout -q -b factory-telemetry FETCH_HEAD
           else
             git checkout -q --orphan factory-telemetry
@@ -123,5 +123,5 @@ jobs:
           git add README.md runs.jsonl
           if git diff --cached --quiet; then echo "No new records."; exit 0; fi
           git commit -qm "telemetry: $(wc -l < runs.jsonl) runs recorded"
-          git push -q "$url" HEAD:factory-telemetry
+          git push -q "$url" HEAD:refs/heads/factory-telemetry
           echo "runs.jsonl now has $(wc -l < runs.jsonl) records."
