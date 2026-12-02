@@ -102,7 +102,8 @@ jobs:
           rounds=$(jq length <<<"$comments")
           echo "rounds-so-far=$rounds failed-jobs:"; echo "$failed" | sed 's/^/  /'
           if [ "$go" = true ] && [ "$rounds" -ge "$MAX" ]; then
-            gh pr edit "$num" --repo "$GITHUB_REPOSITORY" --add-label needs-human
+            gh label create cycle-limit-reached --repo "$GITHUB_REPOSITORY" --color B60205               --description "Review or check-fix rounds ran out; a human takes over" 2>/dev/null || true
+            gh pr edit "$num" --repo "$GITHUB_REPOSITORY" --add-label needs-human --add-label cycle-limit-reached
             gh pr comment "$num" --repo "$GITHUB_REPOSITORY" --body "$(printf '%s sha=%s handoff -->\n**Checks still failing after %s fix rounds.** Handing this to a human. Failing in run %s:\n\n%s' \
               "$marker" "$SHA" "$MAX" "$RUN" "$(echo "$failed" | sed 's/^/- /')")"
             go=false

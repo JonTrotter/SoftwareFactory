@@ -32,6 +32,18 @@ intake ─▶ decisions ─▶ research ─▶ design ─▶ spec ─▶ build �
 | `template/` + `copier.yml` | A Copier template for a new project's thin stubs | `copier copy` and later `copier update` |
 | `docs/` | Factory ADRs and research | — |
 
+## Labels: when a person is needed
+
+`needs-human` means the factory has stopped and a person takes over: the respond, fix-checks and auto-merge loops all skip a PR that carries it. A second label says what the person has to do. The factory always keeps `needs-human` next to a reason label, re-adding it if it's removed, so a reason label alone never lets the loops back in.
+
+| Label | Meaning | What you do |
+|---|---|---|
+| `needs-human-approval` | The PR touches a gated path (`gatedPaths` in `factory.json`), so the ruleset wants a code owner's approval. The reviewer App's approval doesn't count: an App can't be a code owner. | Read the change, approve it, then merge. |
+| `needs-human-merge` | A Dependabot or Renovate PR outside the gated paths. No approval is needed, but the factory never auto-merges dependency updates. | Read the review, then merge. |
+| `cycle-limit-reached` | The review/respond loop or the check-fix loop used up its rounds (`max-rounds`) and something is still open. | Fix or answer what's left yourself. The loops don't restart, and settle re-adds `needs-human` if it's removed. |
+
+The factory creates these labels the first time it needs them. Other labels: `factory:build` starts a build, `factory:paused` means a build hit the Claude usage limit, and `factory:conflict` means a merge conflict needs a human.
+
 ## Start a new project
 
 ```bash
