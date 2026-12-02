@@ -74,6 +74,8 @@ In **human-help-desk → Settings → Secrets and variables → Actions → New 
 | `REVIEWER_APP_ID` | the reviewer's App ID |
 | `REVIEWER_APP_PRIVATE_KEY` | the full contents of the reviewer's `.pem` |
 
+Add the same five under **Secrets and variables → Dependabot** too. GitHub runs workflows on Dependabot PRs with Dependabot secrets only, so without them the gates and review fail on every dependency update. The reviewer accepts Dependabot as a trigger (`allowed_bots`) and never runs code from its PRs. Dependabot PRs are never auto-merged: settle labels them `needs-human`, and you merge them after reading the review.
+
 Then delete the downloaded `.pem` files, or move them somewhere safe. GitHub can generate new keys at any time.
 
 ## 6a. Create the telemetry App (factory 0.6.2 and later)
@@ -84,7 +86,7 @@ The telemetry collector writes `runs.jsonl` to the `factory-telemetry` branch. O
 2. Install it on **only the projects that run the collector**, never on SoftwareFactory. The key can mint a token for every repo the App is installed on, and SoftwareFactory's release tags are what projects run.
 
    Residual risk if the key leaks: the holder can push non-workflow files or tags to unprotected refs in those projects. It can't push to `main` (main ruleset) or `.github/workflows/` (no Workflows permission). A new branch stays inert as long as project workflows stay off `push` events for branches other than `main`, and the App can't open PRs. **A push to an open PR's head does fire `pull_request` workflows** (CI and review) on the pushed content, so a human must still review what they merge. This is a subset of what the builder App's key already allows, and the telemetry key is less exposed, because no AI job receives it.
-3. Add its App ID and private key to each project as the Actions secrets `TELEMETRY_APP_ID` and `TELEMETRY_APP_PRIVATE_KEY`.
+3. In each project, create an **environment** named `telemetry` (Settings → Environments), set **Deployment branches** to **Selected branches** → `main`, and add its App ID and private key there as the **environment** secrets `TELEMETRY_APP_ID` and `TELEMETRY_APP_PRIVATE_KEY`. Not as repository secrets: `secrets: inherit` passes repository secrets to every factory job, including the AI ones, but never environment secrets.
 4. Rulesets (Claude can create these with your token once the App exists):
 
 | Ruleset | Target | Rules | Bypass |
@@ -99,7 +101,11 @@ The tag rule stops a tag with the same name from shadowing the branch when a bui
 2. Delete the `TELEMETRY_DEPLOY_KEY` Actions secret.
 3. In the `factory-telemetry` ruleset, replace the **Deploy keys** bypass with the telemetry App.
 
-Then confirm there are no write deploy keys left: `gh api repos/<owner>/<repo>/keys --jq '.[] | select(.read_only == false) | .title'` prints nothing.
+**Upgrading from 0.6.2 or 0.6.3**, which passed the App secrets from the repository:
+1. Move `TELEMETRY_APP_ID` and `TELEMETRY_APP_PRIVATE_KEY` into the `telemetry` environment (step 3), then delete the repository copies. Every factory job refuses to run while they're still repository secrets.
+2. In `.github/workflows/factory.yml`, delete the `secrets:` block from the `telemetry` job. `copier update` does this for you. `telemetry.yml` no longer declares those secrets, and GitHub rejects a caller that passes undeclared secrets.
+
+Then, for either upgrade, confirm there are no write deploy keys left: `gh api repos/<owner>/<repo>/keys --jq '.[] | select(.read_only == false) | .title'` prints nothing.
 
 ## 7. Tell Claude
 

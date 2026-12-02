@@ -53,6 +53,17 @@ jobs:
     outputs:
       reviewer-slug: ${{ steps.app.outputs.app-slug }}
     steps:
+      # Fail closed (v0.6.4): the telemetry App key must live in the `telemetry` environment, never as a
+      # repository secret, which `secrets: inherit` would hand to this job (SoftwareFactory#31 review).
+      - name: Refuse repository-level telemetry secrets
+        env:
+          LEAK_KEY: ${{ secrets.TELEMETRY_APP_PRIVATE_KEY }}
+          LEAK_ID: ${{ secrets.TELEMETRY_APP_ID }}
+        run: |
+          if [ -n "$LEAK_KEY" ] || [ -n "$LEAK_ID" ]; then
+            echo "::error::TELEMETRY_APP_* is a repository secret. Move it to the 'telemetry' environment (main only) and delete the repository copy."
+            exit 1
+          fi
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           persist-credentials: false
@@ -121,7 +132,7 @@ jobs:
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           github_token: ${{ steps.app.outputs.token }}
-          allowed_bots: ${{ inputs.builder-app-slug }}
+          allowed_bots: ${{ inputs.builder-app-slug }},dependabot
           plugin_marketplaces: ${{ runner.temp }}/factory
           plugins: factory-sdd@software-factory
           claude_args: >-
@@ -166,9 +177,10 @@ jobs:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           github_token: ${{ steps.app.outputs.token }}
           # claude-code-action refuses bot-initiated runs by default (sandbox test 4: "Workflow initiated by
-          # non-human actor"). Allow exactly the builder App, never '*'. restrict_untrusted_prs stays on:
+          # non-human actor"). Allow exactly the builder App and Dependabot (its PRs need a review like any
+          # other), never '*'. restrict_untrusted_prs stays on:
           # the reviewer never runs code from the PR checkout.
-          allowed_bots: ${{ inputs.builder-app-slug }}
+          allowed_bots: ${{ inputs.builder-app-slug }},dependabot
           plugin_marketplaces: ${{ runner.temp }}/factory
           plugins: factory-sdd@software-factory
           claude_args: >-
@@ -275,6 +287,17 @@ jobs:
       group: factory-review-settle-${{ github.event.pull_request.number }}
       cancel-in-progress: false
     steps:
+      # Fail closed (v0.6.4): the telemetry App key must live in the `telemetry` environment, never as a
+      # repository secret, which `secrets: inherit` would hand to this job (SoftwareFactory#31 review).
+      - name: Refuse repository-level telemetry secrets
+        env:
+          LEAK_KEY: ${{ secrets.TELEMETRY_APP_PRIVATE_KEY }}
+          LEAK_ID: ${{ secrets.TELEMETRY_APP_ID }}
+        run: |
+          if [ -n "$LEAK_KEY" ] || [ -n "$LEAK_ID" ]; then
+            echo "::error::TELEMETRY_APP_* is a repository secret. Move it to the 'telemetry' environment (main only) and delete the repository copy."
+            exit 1
+          fi
       - id: app
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
@@ -333,10 +356,22 @@ jobs:
         run: |
           set -euo pipefail
           owner=${GITHUB_REPOSITORY%/*}; repo=${GITHUB_REPOSITORY#*/}
-          info=$(gh pr view "$PR" --repo "$GITHUB_REPOSITORY" --json headRefName,headRepositoryOwner,baseRefName,isDraft,labels,files)
+          info=$(gh pr view "$PR" --repo "$GITHUB_REPOSITORY" --json author,headRefName,headRepositoryOwner,baseRefName,isDraft,labels,files)
           head=$(jq -r .headRefName <<<"$info"); base=$(jq -r .baseRefName <<<"$info")
           [ "$(jq -r .headRepositoryOwner.login <<<"$info")" = "$owner" ] || { echo "Fork PR; skipping."; exit 0; }
           [ "$(jq -r .isDraft <<<"$info")" = false ] || { echo "Draft; skipping."; exit 0; }
+          # Dependency-update bots never auto-merge (SoftwareFactory#2 security review). Their PRs carry upstream
+          # code the reviewer can't fully see (minified files, install scripts) and upstream-written release notes,
+          # which are attacker-controlled if a package is compromised. A green AI review isn't enough to ship that,
+          # so a human merges. The review still runs, so the human sees its findings.
+          if jq -e '.author.login | test("^(app/)?(dependabot|renovate)")' <<<"$info" >/dev/null; then
+            labels=$(jq -r '[.labels[].name] | join(",")' <<<"$info")
+            case ",$labels," in *,needs-human,*) ;; *)
+              gh pr edit "$PR" --repo "$GITHUB_REPOSITORY" --add-label needs-human
+              gh pr comment "$PR" --repo "$GITHUB_REPOSITORY" --body "Dependency update from a bot: the factory reviews it but never auto-merges it. A human merges once the checks pass." ;;
+            esac
+            echo "Dependency-bot PR; leaving it for a human."; exit 0
+          fi
           jq -e '[.labels[].name] | index("needs-human") == null' <<<"$info" >/dev/null || { echo "Labeled needs-human; a human merges it."; exit 0; }
           open=$(gh api graphql -f query='query($o:String!,$r:String!,$n:Int!){repository(owner:$o,name:$r){pullRequest(number:$n){reviewThreads(first:100){nodes{isResolved}}}}}'             -f o="$owner" -f r="$repo" -F n="$PR" --jq '[.data.repository.pullRequest.reviewThreads.nodes[] | select(.isResolved | not)] | length')
           [ "$open" -eq 0 ] || { echo "$open open thread(s); not merging yet."; exit 0; }

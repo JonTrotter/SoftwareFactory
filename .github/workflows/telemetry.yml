@@ -15,15 +15,12 @@ on:
         description: How far back to look for completed runs. Overlap is harmless, because records are de-duplicated.
         type: number
         default: 30
-    secrets:
-      TELEMETRY_APP_ID:
-        required: true
-      TELEMETRY_APP_PRIVATE_KEY:
-        required: true
 
 # Only this collector can write the run log. It pushes as a dedicated telemetry App, the only bypass actor on
 # the `factory-telemetry` ruleset. The builder App holds contents:write, so without the ruleset a prompt-injected
-# builder could rewrite history. AI jobs never receive the telemetry App's key, and workflow files are gated.
+# builder could rewrite history. The App's ID and key are **environment** secrets on `telemetry` (deployment
+# branches: main only), read only by the job below. `secrets: inherit` never carries environment secrets, so no
+# AI job can receive them, and runs from other branches can't reach them (v0.6.4). Workflow files are gated.
 #
 # Residual risk if that key leaks: the App has Contents:write (no Workflows) on every repo it's installed on.
 # The holder could push non-workflow files or tags to unprotected refs there, though never to main (main
@@ -41,6 +38,7 @@ jobs:
   collect:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    environment: telemetry   # holds TELEMETRY_APP_ID and TELEMETRY_APP_PRIVATE_KEY; deployment branches: main
     concurrency:
       group: factory-telemetry
       cancel-in-progress: false
@@ -48,6 +46,19 @@ jobs:
       contents: read    # fetch the branch (the push uses the telemetry App)
       actions: read     # read run logs
     steps:
+      # Fail closed: GitHub auto-creates a missing environment with no branch policy, so check it's main-only.
+      - name: Require the telemetry environment to be main-only
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [ "$GITHUB_REF" = refs/heads/main ] || { echo "::error::The collector runs only from main."; exit 1; }
+          custom=$(gh api "repos/$GITHUB_REPOSITORY/environments/telemetry" --jq '.deployment_branch_policy.custom_branch_policies // false')
+          branches=$(gh api "repos/$GITHUB_REPOSITORY/environments/telemetry/deployment-branch-policies" --jq '[.branch_policies[] | .type + ":" + .name] | join(",")' 2>/dev/null || echo "")
+          if [ "$custom" != true ] || [ "$branches" != "branch:main" ]; then
+            echo "::error::The 'telemetry' environment must allow deployments from main only (found: custom=$custom, policies=$branches). See docs/setup/github-apps.md step 6a."
+            exit 1
+          fi
       - id: app
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:

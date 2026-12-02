@@ -26,6 +26,17 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
+      # Fail closed (v0.6.4): the telemetry App key must live in the `telemetry` environment, never as a
+      # repository secret, which `secrets: inherit` would hand to this job (SoftwareFactory#31 review).
+      - name: Refuse repository-level telemetry secrets
+        env:
+          LEAK_KEY: ${{ secrets.TELEMETRY_APP_PRIVATE_KEY }}
+          LEAK_ID: ${{ secrets.TELEMETRY_APP_ID }}
+        run: |
+          if [ -n "$LEAK_KEY" ] || [ -n "$LEAK_ID" ]; then
+            echo "::error::TELEMETRY_APP_* is a repository secret. Move it to the 'telemetry' environment (main only) and delete the repository copy."
+            exit 1
+          fi
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           persist-credentials: false
@@ -56,6 +67,17 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
+      # Fail closed (v0.6.4): the telemetry App key must live in the `telemetry` environment, never as a
+      # repository secret, which `secrets: inherit` would hand to this job (SoftwareFactory#31 review).
+      - name: Refuse repository-level telemetry secrets
+        env:
+          LEAK_KEY: ${{ secrets.TELEMETRY_APP_PRIVATE_KEY }}
+          LEAK_ID: ${{ secrets.TELEMETRY_APP_ID }}
+        run: |
+          if [ -n "$LEAK_KEY" ] || [ -n "$LEAK_ID" ]; then
+            echo "::error::TELEMETRY_APP_* is a repository secret. Move it to the 'telemetry' environment (main only) and delete the repository copy."
+            exit 1
+          fi
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           fetch-depth: 0
