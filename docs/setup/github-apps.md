@@ -99,7 +99,11 @@ The tag rule stops a tag with the same name from shadowing the branch when a bui
 2. Delete the `TELEMETRY_DEPLOY_KEY` Actions secret.
 3. In the `factory-telemetry` ruleset, replace the **Deploy keys** bypass with the telemetry App.
 
-Then confirm there are no write deploy keys left: `gh api repos/<owner>/<repo>/keys --jq '.[] | select(.read_only == false) | .title'` prints nothing.
+**Upgrading from 0.6.2 or 0.6.3**, which passed the App secrets from the repository:
+1. Move `TELEMETRY_APP_ID` and `TELEMETRY_APP_PRIVATE_KEY` into the `telemetry` environment (step 3), then delete the repository copies. Every factory job refuses to run while they're still repository secrets.
+2. In `.github/workflows/factory.yml`, delete the `secrets:` block from the `telemetry` job. `copier update` does this for you. `telemetry.yml` no longer declares those secrets, and GitHub rejects a caller that passes undeclared secrets.
+
+Then, for either upgrade, confirm there are no write deploy keys left: `gh api repos/<owner>/<repo>/keys --jq '.[] | select(.read_only == false) | .title'` prints nothing.
 
 ## 7. Tell Claude
 
