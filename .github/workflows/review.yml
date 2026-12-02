@@ -339,8 +339,9 @@ jobs:
           # Review N+1 is the re-check of fix round N. Once review MAX+1 still has open threads, a human takes over.
           if [ "$rounds" -gt "$MAX" ] && [ "$open" -gt 0 ]; then
             labels=$(gh pr view "$PR" --repo "$GITHUB_REPOSITORY" --json labels --jq '[.labels[].name] | join(",")')
-            case ",$labels," in *,needs-human,*) echo "already handed off" ;; *)
-              gh pr edit "$PR" --repo "$GITHUB_REPOSITORY" --add-label needs-human
+            case ",$labels," in *,cycle-limit-reached,*) echo "already handed off" ;; *)
+              gh label create cycle-limit-reached --repo "$GITHUB_REPOSITORY" --color B60205                 --description "Review or check-fix rounds ran out; a human takes over" 2>/dev/null || true
+              gh pr edit "$PR" --repo "$GITHUB_REPOSITORY" --add-label needs-human --add-label cycle-limit-reached
               gh pr comment "$PR" --repo "$GITHUB_REPOSITORY" --body "$MAX fix round(s) didn't close $open review thread(s), so this needs a human. The respond loop stops here." ;;
             esac
           fi
@@ -360,21 +361,18 @@ jobs:
           head=$(jq -r .headRefName <<<"$info"); base=$(jq -r .baseRefName <<<"$info")
           [ "$(jq -r .headRepositoryOwner.login <<<"$info")" = "$owner" ] || { echo "Fork PR; skipping."; exit 0; }
           [ "$(jq -r .isDraft <<<"$info")" = false ] || { echo "Draft; skipping."; exit 0; }
-          # Dependency-update bots never auto-merge (SoftwareFactory#2 security review). Their PRs carry upstream
-          # code the reviewer can't fully see (minified files, install scripts) and upstream-written release notes,
-          # which are attacker-controlled if a package is compromised. A green AI review isn't enough to ship that,
-          # so a human merges. The review still runs, so the human sees its findings.
-          if jq -e '.author.login | test("^(app/)?(dependabot|renovate)")' <<<"$info" >/dev/null; then
-            labels=$(jq -r '[.labels[].name] | join(",")' <<<"$info")
-            case ",$labels," in *,needs-human,*) ;; *)
-              gh pr edit "$PR" --repo "$GITHUB_REPOSITORY" --add-label needs-human
-              gh pr comment "$PR" --repo "$GITHUB_REPOSITORY" --body "Dependency update from a bot: the factory reviews it but never auto-merges it. A human merges once the checks pass." ;;
+          labels=$(jq -r '[.labels[].name] | join(",")' <<<"$info")
+          # needs-human stops every factory loop. A second label says what the human has to do.
+          handoff() {
+            case "$1" in
+              needs-human-approval) color=D93F0B; desc="Touches gated paths: a code owner approves, then merges" ;;
+              needs-human-merge) color=FBCA04; desc="Dependency-bot PR: no approval needed, a human merges" ;;
             esac
-            echo "Dependency-bot PR; leaving it for a human."; exit 0
-          fi
-          jq -e '[.labels[].name] | index("needs-human") == null' <<<"$info" >/dev/null || { echo "Labeled needs-human; a human merges it."; exit 0; }
-          open=$(gh api graphql -f query='query($o:String!,$r:String!,$n:Int!){repository(owner:$o,name:$r){pullRequest(number:$n){reviewThreads(first:100){nodes{isResolved}}}}}'             -f o="$owner" -f r="$repo" -F n="$PR" --jq '[.data.repository.pullRequest.reviewThreads.nodes[] | select(.isResolved | not)] | length')
-          [ "$open" -eq 0 ] || { echo "$open open thread(s); not merging yet."; exit 0; }
+            case ",$labels," in *,"$1",*) return 0 ;; esac
+            gh label create "$1" --repo "$GITHUB_REPOSITORY" --color "$color" --description "$desc" 2>/dev/null || true
+            gh pr edit "$PR" --repo "$GITHUB_REPOSITORY" --add-label needs-human --add-label "$1"
+            labels="$labels,needs-human,$1"
+          }
           # Gated paths come from factory.json on the BASE branch, so a PR can't loosen its own gate.
           gated=$(gh api "repos/$GITHUB_REPOSITORY/contents/factory.json?ref=$base" --jq .content 2>/dev/null | base64 -d 2>/dev/null | jq -r '.gatedPaths[]?' 2>/dev/null || true)
           [ -n "$gated" ] || gated=$(printf '%s\n' infra/ .github/ CODEOWNERS AGENTS.md CLAUDE.md .claude/ agents/ factory.json)
@@ -391,9 +389,24 @@ jobs:
             done <<<"$gated"
           done < <(jq -r '.files[].path' <<<"$info")
           if [ -n "$hits" ]; then
-            echo "Touches gated path(s):$hits. Leaving it for a human."
-            gh pr edit "$PR" --repo "$GITHUB_REPOSITORY" --add-label needs-human
-            exit 0
+            echo "Touches gated path(s):$hits. A code owner approves it."
+            handoff needs-human-approval
           fi
+          # Dependency-update bots never auto-merge (SoftwareFactory#2 security review). Their PRs carry upstream
+          # code the reviewer can't fully see (minified files, install scripts) and upstream-written release notes,
+          # which are attacker-controlled if a package is compromised. A green AI review isn't enough to ship that,
+          # so a human merges. The review still runs, so the human sees its findings.
+          if jq -e '.author.login | test("^(app/)?(dependabot|renovate)")' <<<"$info" >/dev/null; then
+            # A gated one already carries needs-human-approval, which says more.
+            case ",$labels," in *,needs-human-merge,*|*,needs-human-approval,*) ;; *)
+              handoff needs-human-merge
+              gh pr comment "$PR" --repo "$GITHUB_REPOSITORY" --body "Dependency update from a bot: the factory reviews it but never auto-merges it. A human merges once the checks pass." ;;
+            esac
+            echo "Dependency-bot PR; leaving it for a human."; exit 0
+          fi
+          [ -z "$hits" ] || exit 0
+          case ",$labels," in *,needs-human,*) echo "Labeled needs-human; a human merges it."; exit 0 ;; esac
+          open=$(gh api graphql -f query='query($o:String!,$r:String!,$n:Int!){repository(owner:$o,name:$r){pullRequest(number:$n){reviewThreads(first:100){nodes{isResolved}}}}}'             -f o="$owner" -f r="$repo" -F n="$PR" --jq '[.data.repository.pullRequest.reviewThreads.nodes[] | select(.isResolved | not)] | length')
+          [ "$open" -eq 0 ] || { echo "$open open thread(s); not merging yet."; exit 0; }
           gh pr merge "$PR" --repo "$GITHUB_REPOSITORY" --auto --merge --delete-branch
           echo "Auto-merge enabled. GitHub merges once the required checks pass."

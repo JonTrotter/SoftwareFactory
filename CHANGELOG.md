@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.5 (2026-12-02)
+
+- **Hand-off labels say what the human has to do.** `needs-human` still stops every factory loop, and settle and fix-checks now add a second label with the reason: `needs-human-approval` when the PR touches a gated path, so a code owner has to approve it (an App's approval doesn't count); `needs-human-merge` for a dependency-bot PR outside the gated paths, which needs only a merge; and `cycle-limit-reached` when the review/respond loop or the check-fix loop ran out of rounds. The factory creates the labels on first use. A gated PR that was already labeled `needs-human` (for example, by the builder) now gets `needs-human-approval` too. The labels are described in the README.
+
 ## 0.6.4 (2026-12-02)
 
 - **The telemetry App's key is environment-scoped.** The collector job declares `environment: telemetry`, and the App ID and key are environment secrets there, with deployment branches set to `main` only. As repository secrets, `secrets: inherit` would have passed them to every factory job, including AI jobs that read untrusted text (security review on human-help-desk#96). Environment secrets never travel with `inherit`, and other branches can't reach them. Callers no longer pass telemetry secrets. **Upgrading from 0.6.2 or 0.6.3:** (1) move the two secrets from the repository into the `telemetry` environment, then delete the repository copies. (2) In `.github/workflows/factory.yml`, delete the `secrets:` block from the `telemetry` job. `telemetry.yml` no longer declares those secrets, and GitHub rejects a caller that passes undeclared secrets. `copier update` makes this edit for you. Only a hand-edited stub needs it done by hand.
