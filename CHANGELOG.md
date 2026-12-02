@@ -2,7 +2,7 @@
 
 ## 0.6.5 (2026-12-02)
 
-- **Hand-off labels say what the human has to do.** `needs-human` still stops every factory loop, and settle and fix-checks now add a second label with the reason: `needs-human-approval` when the PR touches a gated path, so a code owner has to approve it (an App's approval doesn't count); `needs-human-merge` for a dependency-bot PR outside the gated paths, which needs only a merge; and `cycle-limit-reached` when the review/respond loop or the check-fix loop ran out of rounds. The factory creates the labels on first use. A gated PR that was already labeled `needs-human` (for example, by the builder) now gets `needs-human-approval` too. The labels are described in the README.
+- **Hand-off labels say what the human has to do.** `needs-human` still stops every factory loop, and settle and fix-checks now add a second label with the reason: `needs-human-approval` when the PR touches a gated path, so a code owner has to approve it (an App's approval doesn't count); `needs-human-merge` for a dependency-bot PR outside the gated paths, which needs only a merge; and `cycle-limit-reached` when the review/respond loop or the check-fix loop ran out of rounds. The factory creates the labels on first use. A gated PR that was already labeled `needs-human` (for example, by the builder) now gets `needs-human-approval` too. Labels are matched by exact name, and settle re-adds `needs-human` whenever a reason label is present without it (security review on this release). The labels are described in the README.
 
 ## 0.6.4 (2026-12-02)
 
