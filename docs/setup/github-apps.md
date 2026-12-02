@@ -74,7 +74,7 @@ In **human-help-desk → Settings → Secrets and variables → Actions → New 
 | `REVIEWER_APP_ID` | the reviewer's App ID |
 | `REVIEWER_APP_PRIVATE_KEY` | the full contents of the reviewer's `.pem` |
 
-Add the same five under **Secrets and variables → Dependabot** too. GitHub runs workflows on Dependabot PRs with Dependabot secrets only, so without them the gates and review fail on every dependency update. The reviewer accepts Dependabot as a trigger (`allowed_bots`) and never runs code from its PRs.
+Add the same five under **Secrets and variables → Dependabot** too. GitHub runs workflows on Dependabot PRs with Dependabot secrets only, so without them the gates and review fail on every dependency update. The reviewer accepts Dependabot as a trigger (`allowed_bots`) and never runs code from its PRs. Dependabot PRs are never auto-merged: settle labels them `needs-human`, and you merge them after reading the review.
 
 Then delete the downloaded `.pem` files, or move them somewhere safe. GitHub can generate new keys at any time.
 
