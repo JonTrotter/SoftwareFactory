@@ -3,6 +3,7 @@
 ## 0.6.4 (2026-12-02)
 
 - **The telemetry App's key is environment-scoped.** The collector job declares `environment: telemetry`, and the App ID and key are environment secrets there, with deployment branches set to `main` only. As repository secrets, `secrets: inherit` would have passed them to every factory job, including AI jobs that read untrusted text (security review on human-help-desk#96). Environment secrets never travel with `inherit`, and other branches can't reach them. Callers no longer pass telemetry secrets. **Upgrading from 0.6.2 or 0.6.3:** move the two secrets from the repository into the `telemetry` environment, then delete the repository copies.
+- **Fails closed if that setup is wrong.** Every job reached through `secrets: inherit` (build, respond, fix-checks, review, resolve-conflicts, gates) first refuses to run if `TELEMETRY_APP_ID` or `TELEMETRY_APP_PRIVATE_KEY` is visible to it, which means it's still a repository secret. The collector refuses to run unless the `telemetry` environment exists with a custom deployment policy of exactly `main`. GitHub auto-creates a missing environment with no policy, and a job with `environment:` still falls back to same-named repository secrets (SoftwareFactory#31 review).
 
 ## 0.6.3 (2026-12-01)
 

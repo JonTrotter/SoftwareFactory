@@ -46,6 +46,19 @@ jobs:
       contents: read    # fetch the branch (the push uses the telemetry App)
       actions: read     # read run logs
     steps:
+      # Fail closed: GitHub auto-creates a missing environment with no branch policy, so check it's main-only.
+      - name: Require the telemetry environment to be main-only
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [ "$GITHUB_REF" = refs/heads/main ] || { echo "::error::The collector runs only from main."; exit 1; }
+          custom=$(gh api "repos/$GITHUB_REPOSITORY/environments/telemetry" --jq '.deployment_branch_policy.custom_branch_policies // false')
+          branches=$(gh api "repos/$GITHUB_REPOSITORY/environments/telemetry/deployment-branch-policies" --jq '[.branch_policies[] | .type + ":" + .name] | join(",")' 2>/dev/null || echo "")
+          if [ "$custom" != true ] || [ "$branches" != "branch:main" ]; then
+            echo "::error::The 'telemetry' environment must allow deployments from main only (found: custom=$custom, policies=$branches). See docs/setup/github-apps.md step 6a."
+            exit 1
+          fi
       - id: app
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
