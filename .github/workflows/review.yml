@@ -132,7 +132,7 @@ jobs:
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           github_token: ${{ steps.app.outputs.token }}
-          allowed_bots: ${{ inputs.builder-app-slug }}
+          allowed_bots: ${{ inputs.builder-app-slug }},dependabot
           plugin_marketplaces: ${{ runner.temp }}/factory
           plugins: factory-sdd@software-factory
           claude_args: >-
@@ -177,9 +177,10 @@ jobs:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           github_token: ${{ steps.app.outputs.token }}
           # claude-code-action refuses bot-initiated runs by default (sandbox test 4: "Workflow initiated by
-          # non-human actor"). Allow exactly the builder App, never '*'. restrict_untrusted_prs stays on:
+          # non-human actor"). Allow exactly the builder App and Dependabot (its PRs need a review like any
+          # other), never '*'. restrict_untrusted_prs stays on:
           # the reviewer never runs code from the PR checkout.
-          allowed_bots: ${{ inputs.builder-app-slug }}
+          allowed_bots: ${{ inputs.builder-app-slug }},dependabot
           plugin_marketplaces: ${{ runner.temp }}/factory
           plugins: factory-sdd@software-factory
           claude_args: >-
