@@ -84,7 +84,7 @@ The telemetry collector writes `runs.jsonl` to the `factory-telemetry` branch. O
 2. Install it on **only the projects that run the collector**, never on SoftwareFactory. The key can mint a token for every repo the App is installed on, and SoftwareFactory's release tags are what projects run.
 
    Residual risk if the key leaks: the holder can push non-workflow files or tags to unprotected refs in those projects. It can't push to `main` (main ruleset) or `.github/workflows/` (no Workflows permission). A new branch stays inert as long as project workflows stay off `push` events for branches other than `main`, and the App can't open PRs. **A push to an open PR's head does fire `pull_request` workflows** (CI and review) on the pushed content, so a human must still review what they merge. This is a subset of what the builder App's key already allows, and the telemetry key is less exposed, because no AI job receives it.
-3. Add its App ID and private key to each project as the Actions secrets `TELEMETRY_APP_ID` and `TELEMETRY_APP_PRIVATE_KEY`.
+3. In each project, create an **environment** named `telemetry` (Settings → Environments), set **Deployment branches** to **Selected branches** → `main`, and add its App ID and private key there as the **environment** secrets `TELEMETRY_APP_ID` and `TELEMETRY_APP_PRIVATE_KEY`. Not as repository secrets: `secrets: inherit` passes repository secrets to every factory job, including the AI ones, but never environment secrets.
 4. Rulesets (Claude can create these with your token once the App exists):
 
 | Ruleset | Target | Rules | Bypass |

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.4 (2026-12-02)
+
+- **The telemetry App's key is environment-scoped.** The collector job declares `environment: telemetry`, and the App ID and key are environment secrets there, with deployment branches set to `main` only. As repository secrets, `secrets: inherit` would have passed them to every factory job, including AI jobs that read untrusted text (security review on human-help-desk#96). Environment secrets never travel with `inherit`, and other branches can't reach them. Callers no longer pass telemetry secrets. **Upgrading from 0.6.2 or 0.6.3:** move the two secrets from the repository into the `telemetry` environment, then delete the repository copies.
+
 ## 0.6.3 (2026-12-01)
 
 - **Living code map.** Builders keep the project's `docs/features.md` (the feature index: spec, routes, files, tables, tests) and `docs/architecture.md` current in the same PR, when those files exist. The reviewer treats drift as a should-fix finding. The point: the next builder can find a feature's code without re-reading the codebase.
