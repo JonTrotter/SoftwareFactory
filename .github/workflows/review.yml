@@ -433,11 +433,18 @@ jobs:
             echo "::warning::Couldn't read .github/workflows/factory.yml on $base, so the pinned factory version is unknown. Not merging."
             exit 0
           fi
-          pinned=$(yq -r '[.jobs[] | select((.uses // "") | test("/\.github/workflows/review\.yml@")) | .with["factory-ref"] // ""] | .[0] // ""' <<<"$base_yml" 2>/dev/null || true)
-          # An expression such as the head SHA means the repo reviews with its own code (the factory repo itself),
-          # so there's no version to match.
-          case "$pinned" in *'$'\{\{*) pinned="" ;; esac   # (written so Actions doesn't read it as an expression)
-          if [ -n "$pinned" ] && [ "$FACTORY_REF" != "$pinned" ]; then
+          # Only an explicit expression (the factory repo reviews with its own head SHA) or a local call with no @
+          # means "no pin". A parse error, no review job or no factory-ref all stop the merge (fail closed).
+          if ! pinned=$(yq -r '[.jobs[] | select((.uses // "") | test("(^\./|/)\.github/workflows/review\.yml(@|$)")) | .with["factory-ref"] // ""] | .[0] // ""' <<<"$base_yml"); then
+            echo "::warning::Couldn't parse .github/workflows/factory.yml on $base. Not merging."
+            exit 0
+          fi
+          case "$pinned" in *'$'\{\{*) pinned=self ;; esac   # (written so Actions doesn't read it as an expression)
+          if [ -z "$pinned" ]; then
+            echo "::warning::No review job with a factory-ref in $base's .github/workflows/factory.yml, so the pinned version is unknown. Not merging."
+            exit 0
+          fi
+          if [ "$pinned" != self ] && [ "$FACTORY_REF" != "$pinned" ]; then
             echo "This run is factory $FACTORY_REF, but $base runs $pinned. Not merging; updating the branch instead."
             gh pr update-branch "$PR" --repo "$GITHUB_REPOSITORY" \
               || echo "::warning::Couldn't update the branch. The update brings in workflow changes, which the builder App can't push, so a human updates it."
