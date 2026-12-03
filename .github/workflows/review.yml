@@ -359,7 +359,14 @@ jobs:
         run: |
           set -euo pipefail
           owner=${GITHUB_REPOSITORY%/*}; repo=${GITHUB_REPOSITORY#*/}
-          info=$(gh pr view "$PR" --repo "$GITHUB_REPOSITORY" --json author,headRefName,headRepositoryOwner,baseRefName,isDraft,labels,files)
+          info=$(gh pr view "$PR" --repo "$GITHUB_REPOSITORY" --json author,headRefName,headRepositoryOwner,baseRefName,isDraft,labels,files,autoMergeRequest)
+          # Auto-merge stays on until someone turns it off, even after the branch is updated. An earlier settle
+          # (possibly an older factory version on a stale branch) may have enabled it, so every path below that
+          # doesn't merge must leave it off. The final `gh pr merge --auto` is the only place it's turned on.
+          if [ "$(jq -r '.autoMergeRequest != null' <<<"$info")" = true ]; then
+            gh pr merge "$PR" --repo "$GITHUB_REPOSITORY" --disable-auto
+            echo "Turned off auto-merge from an earlier run; this run decides afresh."
+          fi
           head=$(jq -r .headRefName <<<"$info"); base=$(jq -r .baseRefName <<<"$info")
           [ "$(jq -r .headRepositoryOwner.login <<<"$info")" = "$owner" ] || { echo "Fork PR; skipping."; exit 0; }
           [ "$(jq -r .isDraft <<<"$info")" = false ] || { echo "Draft; skipping."; exit 0; }
@@ -420,7 +427,8 @@ jobs:
           # date, which re-runs review under the base's version. Projects should also require up-to-date
           # branches in the main ruleset, so a stale branch can't merge whatever its old settle decides.
           pinned=$(gh api "repos/$GITHUB_REPOSITORY/contents/factory.json?ref=$base" --jq .content 2>/dev/null | base64 -d 2>/dev/null | jq -r '.factoryVersion // empty' 2>/dev/null || true)
-          if [ -n "$pinned" ] && [ "$FACTORY_REF" != "$pinned" ]; then
+          # "self" means the factory repo itself, which runs its own head (no version pin).
+          if [ -n "$pinned" ] && [ "$pinned" != self ] && [ "$FACTORY_REF" != "$pinned" ]; then
             echo "This run is factory $FACTORY_REF, but $base pins $pinned. Not merging; updating the branch instead."
             gh pr update-branch "$PR" --repo "$GITHUB_REPOSITORY" \
               || echo "::warning::Couldn't update the branch. The update brings in workflow changes, which the builder App can't push, so a human updates it."
