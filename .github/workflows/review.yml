@@ -355,10 +355,18 @@ jobs:
         env:
           GH_TOKEN: ${{ steps.app.outputs.token }}
           PR: ${{ github.event.pull_request.number }}
+          FACTORY_REF: ${{ inputs.factory-ref }}
         run: |
           set -euo pipefail
           owner=${GITHUB_REPOSITORY%/*}; repo=${GITHUB_REPOSITORY#*/}
-          info=$(gh pr view "$PR" --repo "$GITHUB_REPOSITORY" --json author,headRefName,headRepositoryOwner,baseRefName,isDraft,labels,files)
+          info=$(gh pr view "$PR" --repo "$GITHUB_REPOSITORY" --json author,headRefName,headRepositoryOwner,baseRefName,isDraft,labels,files,autoMergeRequest)
+          # Auto-merge stays on until someone turns it off, even after the branch is updated. An earlier settle
+          # (possibly an older factory version on a stale branch) may have enabled it, so every path below that
+          # doesn't merge must leave it off. The final `gh pr merge --auto` is the only place it's turned on.
+          if [ "$(jq -r '.autoMergeRequest != null' <<<"$info")" = true ]; then
+            gh pr merge "$PR" --repo "$GITHUB_REPOSITORY" --disable-auto
+            echo "Turned off auto-merge from an earlier run; this run decides afresh."
+          fi
           head=$(jq -r .headRefName <<<"$info"); base=$(jq -r .baseRefName <<<"$info")
           [ "$(jq -r .headRepositoryOwner.login <<<"$info")" = "$owner" ] || { echo "Fork PR; skipping."; exit 0; }
           [ "$(jq -r .isDraft <<<"$info")" = false ] || { echo "Draft; skipping."; exit 0; }
@@ -413,5 +421,39 @@ jobs:
           if has needs-human; then echo "Labeled needs-human; a human merges it."; exit 0; fi
           open=$(gh api graphql -f query='query($o:String!,$r:String!,$n:Int!){repository(owner:$o,name:$r){pullRequest(number:$n){reviewThreads(first:100){nodes{isResolved}}}}}'             -f o="$owner" -f r="$repo" -F n="$PR" --jq '[.data.repository.pullRequest.reviewThreads.nodes[] | select(.isResolved | not)] | length')
           [ "$open" -eq 0 ] || { echo "$open open thread(s); not merging yet."; exit 0; }
+          # A stale branch runs the factory version its own factory.yml pins, which can predate today's rules
+          # (human-help-desk#12 and #13 auto-merged under v0.6.1, which didn't hold back dependency bots). So
+          # auto-merge only when this run is the version the base branch runs: the review job's factory-ref in
+          # the base's .github/workflows/factory.yml, the file that actually pins it. Otherwise bring the branch
+          # up to date, which re-runs review under the base's version. Projects should also require up-to-date
+          # branches in the main ruleset, so a stale branch can't merge whatever its old settle decides.
+          # yq ships on GitHub's Ubuntu runners. If the pin can't be read, nothing merges (fail closed).
+          base_yml=$(gh api "repos/$GITHUB_REPOSITORY/contents/.github/workflows/factory.yml?ref=$base" --jq .content 2>/dev/null | base64 -d 2>/dev/null || true)
+          if [ -z "$base_yml" ]; then
+            echo "::warning::Couldn't read .github/workflows/factory.yml on $base, so the pinned factory version is unknown. Not merging."
+            exit 0
+          fi
+          # Only an explicit expression (the factory repo reviews with its own head SHA) or a local call with no @
+          # means "no pin". A parse error, no review job or no factory-ref all stop the merge (fail closed).
+          if ! pinned=$(yq -r '[.jobs[] | select((.uses // "") | test("(^\./|/)\.github/workflows/review\.yml(@|$)")) | .with["factory-ref"] // ""] | .[0] // ""' <<<"$base_yml"); then
+            echo "::warning::Couldn't parse .github/workflows/factory.yml on $base. Not merging."
+            exit 0
+          fi
+          case "$pinned" in *'$'\{\{*) pinned=self ;; esac   # (written so Actions doesn't read it as an expression)
+          if [ -z "$pinned" ]; then
+            echo "::warning::No review job with a factory-ref in $base's .github/workflows/factory.yml, so the pinned version is unknown. Not merging."
+            exit 0
+          fi
+          if [ "$pinned" != self ] && [ "$FACTORY_REF" != "$pinned" ]; then
+            echo "This run is factory $FACTORY_REF, but $base runs $pinned. Not merging; updating the branch instead."
+            gh pr update-branch "$PR" --repo "$GITHUB_REPOSITORY" \
+              || echo "::warning::Couldn't update the branch. The update brings in workflow changes, which the builder App can't push, so a human updates it."
+            exit 0
+          fi
           gh pr merge "$PR" --repo "$GITHUB_REPOSITORY" --auto --merge --delete-branch
+          # With up-to-date branches required, auto-merge waits forever on a branch that's behind. Update it.
+          if [ "$(gh pr view "$PR" --repo "$GITHUB_REPOSITORY" --json mergeStateStatus --jq .mergeStateStatus)" = BEHIND ]; then
+            gh pr update-branch "$PR" --repo "$GITHUB_REPOSITORY" \
+              || echo "::warning::Couldn't update the branch (it may bring in workflow changes, which the builder App can't push). A human updates it."
+          fi
           echo "Auto-merge enabled. GitHub merges once the required checks pass."
