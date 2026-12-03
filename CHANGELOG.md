@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.6 (2026-12-03)
+
+- **Stale branches can't merge under an old factory.** A PR's checks run the factory version its own branch pins, so a branch opened before an upgrade is reviewed and settled by the older factory. human-help-desk#12 and #13, Dependabot PRs from before 0.6.4, were re-run and auto-merged by 0.6.1's settle, which didn't yet hold back dependency bots. Settle now enables auto-merge only when its run matches the `factoryVersion` that `factory.json` pins on the base branch. Otherwise it updates the branch, so review re-runs under the pinned version. It also updates a branch that's behind after enabling auto-merge. **Upgrade step:** in the project's main ruleset, require branches to be up to date before merging (`docs/setup/github-apps.md`, step 6b). Old factory versions don't have the check, so only the ruleset stops a stale branch from merging under their rules.
+
 ## 0.6.5 (2026-12-02)
 
 - **Hand-off labels say what the human has to do.** `needs-human` still stops every factory loop, and settle and fix-checks now add a second label with the reason: `needs-human-approval` when the PR touches a gated path, so a code owner has to approve it (an App's approval doesn't count); `needs-human-merge` for a dependency-bot PR outside the gated paths, which needs only a merge; and `cycle-limit-reached` when the review/respond loop or the check-fix loop ran out of rounds. The factory creates the labels on first use. A gated PR that was already labeled `needs-human` (for example, by the builder) now gets `needs-human-approval` too. Labels are matched by exact name, and settle re-adds `needs-human` whenever a reason label is present without it (security review on this release). The labels are described in the README.

@@ -107,6 +107,10 @@ The tag rule stops a tag with the same name from shadowing the branch when a bui
 
 Then, for either upgrade, confirm there are no write deploy keys left: `gh api repos/<owner>/<repo>/keys --jq '.[] | select(.read_only == false) | .title'` prints nothing.
 
+## 6b. Require up-to-date branches (factory 0.6.6 and later)
+
+A PR's checks run the factory version its own branch pins in `.github/workflows/factory.yml`. A branch opened before an upgrade keeps running the older factory, with the older merge rules, until it's brought up to date. So in the project's **main** ruleset, under **Require status checks to pass**, tick **Require branches to be up to date before merging**. A stale branch then can't merge, whatever its old settle decides. Settle (0.6.6) updates a branch that's behind, and refuses to auto-merge when its run doesn't match the version `factory.json` pins. When the update brings in workflow changes, which the builder App can't push, a human clicks **Update branch**.
+
 ## 7. Tell Claude
 
 Say "apps are set up". Claude checks that the Apps are installed and the secret names exist; it can't read the values. It then runs the first test on a throwaway repo before HHD.
