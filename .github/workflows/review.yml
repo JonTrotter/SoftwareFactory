@@ -423,13 +423,22 @@ jobs:
           [ "$open" -eq 0 ] || { echo "$open open thread(s); not merging yet."; exit 0; }
           # A stale branch runs the factory version its own factory.yml pins, which can predate today's rules
           # (human-help-desk#12 and #13 auto-merged under v0.6.1, which didn't hold back dependency bots). So
-          # auto-merge only when this run is the version the base branch pins. Otherwise bring the branch up to
-          # date, which re-runs review under the base's version. Projects should also require up-to-date
+          # auto-merge only when this run is the version the base branch runs: the review job's factory-ref in
+          # the base's .github/workflows/factory.yml, the file that actually pins it. Otherwise bring the branch
+          # up to date, which re-runs review under the base's version. Projects should also require up-to-date
           # branches in the main ruleset, so a stale branch can't merge whatever its old settle decides.
-          pinned=$(gh api "repos/$GITHUB_REPOSITORY/contents/factory.json?ref=$base" --jq .content 2>/dev/null | base64 -d 2>/dev/null | jq -r '.factoryVersion // empty' 2>/dev/null || true)
-          # "self" means the factory repo itself, which runs its own head (no version pin).
-          if [ -n "$pinned" ] && [ "$pinned" != self ] && [ "$FACTORY_REF" != "$pinned" ]; then
-            echo "This run is factory $FACTORY_REF, but $base pins $pinned. Not merging; updating the branch instead."
+          # yq ships on GitHub's Ubuntu runners. If the pin can't be read, nothing merges (fail closed).
+          base_yml=$(gh api "repos/$GITHUB_REPOSITORY/contents/.github/workflows/factory.yml?ref=$base" --jq .content 2>/dev/null | base64 -d 2>/dev/null || true)
+          if [ -z "$base_yml" ]; then
+            echo "::warning::Couldn't read .github/workflows/factory.yml on $base, so the pinned factory version is unknown. Not merging."
+            exit 0
+          fi
+          pinned=$(yq -r '[.jobs[] | select((.uses // "") | test("/\.github/workflows/review\.yml@")) | .with["factory-ref"] // ""] | .[0] // ""' <<<"$base_yml" 2>/dev/null || true)
+          # An expression such as the head SHA means the repo reviews with its own code (the factory repo itself),
+          # so there's no version to match.
+          case "$pinned" in *'$'\{\{*) pinned="" ;; esac   # (written so Actions doesn't read it as an expression)
+          if [ -n "$pinned" ] && [ "$FACTORY_REF" != "$pinned" ]; then
+            echo "This run is factory $FACTORY_REF, but $base runs $pinned. Not merging; updating the branch instead."
             gh pr update-branch "$PR" --repo "$GITHUB_REPOSITORY" \
               || echo "::warning::Couldn't update the branch. The update brings in workflow changes, which the builder App can't push, so a human updates it."
             exit 0
