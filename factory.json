@@ -18,6 +18,7 @@
   ],
   "securityPaths": [
     ".github/workflows/",
+    ".github/actions/",
     "plugins/factory-sdd/hooks/"
   ]
 }

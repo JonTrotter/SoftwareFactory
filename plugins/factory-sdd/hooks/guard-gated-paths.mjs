@@ -7,7 +7,7 @@ import { join, relative, isAbsolute } from "node:path";
 if (!process.env.FACTORY_ROLE) process.exit(0); // only agent runs are guarded
 
 const DEFAULT_GATED = [
-  "infra/", ".github/workflows/", ".github/CODEOWNERS", "CODEOWNERS",
+  "infra/", ".github/", "CODEOWNERS",
   "AGENTS.md", "CLAUDE.md", ".claude/", "agents/", "factory.json",
 ];
 

@@ -310,7 +310,7 @@ jobs:
           else
             echo "::warning::The branch still doesn't contain $BASE, or it has conflict markers. The next run tries again, up to the round limit."
           fi
-      # One structured line per AI run, picked up by telemetry.yml. Metrics only: no prompts, arguments or secrets.
+      # One structured line per AI run, picked up by the telemetry action. Metrics only: no prompts, arguments or secrets.
       - name: Record the conflict resolution run (factory telemetry)
         if: always() && steps.merge.outputs.ai == 'true'
         env:

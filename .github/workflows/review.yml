@@ -223,8 +223,8 @@ jobs:
           # Tool name, plus the Write path or the first two words of a Bash command. Never full arguments.
           jq -r '.[]? | select(.type == "result") | .permission_denials[]? |
             .tool_name + " " + ((.tool_input.file_path // ((.tool_input.command // "") | split(" ")[0:2] | join(" "))) | tostring)'             "$EXEC" 2>/dev/null | sort | uniq -c | sed 's/^/denied: /' || true
-      # Printed after every AI step in this job, so it's the last word on its role (telemetry.yml keeps the last).
-      # One structured line per AI run, picked up by telemetry.yml. Metrics only: no prompts, arguments or secrets.
+      # Printed after every AI step in this job, so it's the last word on its role (the telemetry action keeps the last).
+      # One structured line per AI run, picked up by the telemetry action. Metrics only: no prompts, arguments or secrets.
       - name: Record the security review run (factory telemetry)
         if: always() && steps.trust.outputs.run == 'true'
         env:
@@ -242,7 +242,7 @@ jobs:
                 number: (($num | tonumber?) // null), turns: .num_turns, costUsd: .total_cost_usd,
                 durationMs: .duration_ms, isError: .is_error, denials: ((.permission_denials // []) | length),
                 jobStatus: $status}' "$EXEC" | sed 's/^/factory-run-record: /'
-      # One structured line per AI run, picked up by telemetry.yml. Metrics only: no prompts, arguments or secrets.
+      # One structured line per AI run, picked up by the telemetry action. Metrics only: no prompts, arguments or secrets.
       - name: Record the review run (factory telemetry)
         if: always()
         env:
