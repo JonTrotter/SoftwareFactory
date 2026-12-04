@@ -82,6 +82,8 @@ runs:
           printf '%s\n' "# Factory run log" "" "One JSON line per AI run, collected from Actions logs by the factory's telemetry workflow." "Fields: ts, repo, runId, jobId, sha, role, model, number (PR or issue), turns, costUsd, durationMs, isError, denials, jobStatus." > README.md
         fi
         touch runs.jsonl
+        case "$LOOKBACK" in ''|*[!0-9]*) echo "::error::lookback-hours must be a whole number of hours (got '$LOOKBACK')."; exit 1;; esac
+        [ "$LOOKBACK" -ge 1 ] && [ "$LOOKBACK" -le 720 ] || { echo "::error::lookback-hours must be between 1 and 720."; exit 1; }
         since=$(date -u -d "-${LOOKBACK} hours" +%Y-%m-%dT%H:%M:%SZ)
         : > new.jsonl
         # Same-repo runs only. A fork PR runs the fork's own copy of factory.yml, so it could name a job
