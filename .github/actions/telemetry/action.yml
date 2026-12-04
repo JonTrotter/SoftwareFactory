@@ -11,7 +11,9 @@
 # hand every repository secret (the builder and reviewer App keys, the Claude token) to a job that parses
 # attacker-influenced log text and pushes a branch (security review on human-help-desk#63). A plain job reads its
 # environment's secrets directly, so only the telemetry App's key is ever in scope. The calling job must declare
-# `permissions: contents: read, actions: read` and a `concurrency` group so runs don't race on the branch.
+# `permissions: contents: read, actions: read` and a `concurrency` group so runs don't race on the branch. These
+# are REQUIRED and the action can't enforce them: without `permissions:`, the job gets the repository's default
+# token scope while it parses attacker-influenced logs. Copy the job from the template exactly.
 #
 # Only this collector can write the run log. It pushes as a dedicated telemetry App, the only bypass actor on
 # the `factory-telemetry` ruleset. The builder App holds contents:write, so without the ruleset a prompt-injected

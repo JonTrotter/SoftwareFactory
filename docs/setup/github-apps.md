@@ -87,7 +87,8 @@ The telemetry collector writes `runs.jsonl` to the `factory-telemetry` branch. O
 
    Residual risk if the key leaks: the holder can push non-workflow files or tags to unprotected refs in those projects. It can't push to `main` (main ruleset) or `.github/workflows/` (no Workflows permission). A new branch stays inert as long as project workflows stay off `push` events for branches other than `main`, and the App can't open PRs. **A push to an open PR's head does fire `pull_request` workflows** (CI and review) on the pushed content, so a human must still review what they merge. This is a subset of what the builder App's key already allows, and the telemetry key is less exposed, because no AI job receives it.
 3. In each project, create an **environment** named `telemetry` (Settings → Environments), set **Deployment branches** to **Selected branches** → `main`, and add its App ID and private key there as the **environment** secrets `TELEMETRY_APP_ID` and `TELEMETRY_APP_PRIVATE_KEY`. Not as repository secrets: `secrets: inherit` passes repository secrets to every factory job, including the AI ones, but never environment secrets.
-4. Rulesets (Claude can create these with your token once the App exists):
+4. Keep the `telemetry` job in `.github/workflows/factory.yml` exactly as the template writes it: `environment: telemetry`, `permissions: contents: read, actions: read`, and the `factory-telemetry` concurrency group. **These are required.** The collector action can't enforce them, and without `permissions:` the job runs with the repository's default token scope while it parses attacker-influenced log text. The job references only the two `TELEMETRY_*` secrets; never add `secrets: inherit` or other secrets to it.
+5. Rulesets (Claude can create these with your token once the App exists):
 
 | Ruleset | Target | Rules | Bypass |
 | --- | --- | --- | --- |

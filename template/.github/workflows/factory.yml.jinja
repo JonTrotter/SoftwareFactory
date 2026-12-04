@@ -57,8 +57,11 @@ jobs:
       max-rounds: {% endraw %}{{ review_max_rounds }}{% raw %}
     secrets: inherit
 
-  # A plain job, not a reusable workflow, so it reads the `telemetry` environment's secrets directly and no other
-  # repository secret is ever in scope. The action refuses to run unless the environment is main-only.
+  # A plain job, not a reusable workflow, so it reads the `telemetry` environment's secrets directly. It references
+  # only the two TELEMETRY_* secrets; the job's `secrets` context still holds the repository secrets, so this file
+  # being code-owner gated is what keeps it that way. The action refuses to run unless the environment is main-only.
+  # Keep `environment`, `permissions` and `concurrency` exactly as below: the action can't enforce them, and without
+  # `permissions` the job would get the repository's default token scope while it parses attacker-influenced logs.
   telemetry:
     if: (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
