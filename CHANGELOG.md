@@ -1,8 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.6.7 (2026-12-04)
 
-- **The telemetry collector gets its secrets.** GitHub leaves a called workflow's `secrets` context empty unless the caller passes secrets, even for environment secrets on the called job. So the 0.6.4 stub, which passed none, made the collector fail with an empty App ID on its first live run (human-help-desk#63). The project stub's `telemetry` job now passes `secrets: inherit`. The other repository secrets reach the collector too, but none of its steps references them, and the telemetry key still lives only in the main-only environment. **Upgrade step:** add `secrets: inherit` to the `telemetry` job in `.github/workflows/factory.yml` (`copier update` does this). No new tag is needed: the stub is project-owned.
+- **The telemetry collector is a composite action, not a reusable workflow.** GitHub leaves a called workflow's `secrets` context empty unless the caller passes secrets, even for environment secrets on the called job. So the 0.6.4 to 0.6.6 collector never received its App ID and failed on its first live run (human-help-desk#63). Passing `secrets: inherit` would have handed every repository secret, including the builder and reviewer App keys and the Claude token, to a job that parses attacker-influenced log text and pushes a branch (security review on human-help-desk#63). Instead, `.github/actions/telemetry` holds the collector's steps. The project stub's `telemetry` job is now a plain job with `environment: telemetry` that passes the App's ID and key as inputs, so only the telemetry key is ever in scope. `.github/workflows/telemetry.yml` is removed. **Upgrade step:** run `copier update` to 0.6.7, which rewrites the `telemetry` job. A hand-edited stub needs the job copied from `template/.github/workflows/factory.yml.jinja`. Nothing else changes: the environment, its secrets and the ruleset stay as they are.
 
 ## 0.6.6 (2026-12-03)
 

@@ -103,7 +103,7 @@ The tag rule stops a tag with the same name from shadowing the branch when a bui
 
 **Upgrading from 0.6.2 or 0.6.3**, which passed the App secrets from the repository:
 1. Move `TELEMETRY_APP_ID` and `TELEMETRY_APP_PRIVATE_KEY` into the `telemetry` environment (step 3), then delete the repository copies. Every factory job refuses to run while they're still repository secrets.
-2. In `.github/workflows/factory.yml`, replace the `secrets:` block in the `telemetry` job with `secrets: inherit`. `copier update` does this for you. `telemetry.yml` no longer declares those secrets, and GitHub rejects a caller that passes them by name. Without `inherit`, though, GitHub leaves the collector's `secrets` context empty, even for its environment secrets, and it fails with an empty App ID.
+2. In `.github/workflows/factory.yml`, replace the `telemetry` job with the plain job from the 0.6.7 template, which runs the `.github/actions/telemetry` action. `copier update` does this for you.
 
 Then, for either upgrade, confirm there are no write deploy keys left: `gh api repos/<owner>/<repo>/keys --jq '.[] | select(.read_only == false) | .title'` prints nothing.
 

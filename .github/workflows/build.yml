@@ -139,7 +139,7 @@ jobs:
           jq -r '.[]? | select(.type == "result") | .permission_denials[]? |
             .tool_name + " " + ((.tool_input.file_path // ((.tool_input.command // "") | split(" ")[0:2] | join(" "))) | tostring)'             "$EXEC" 2>/dev/null | sort | uniq -c | sed 's/^/denied: /' || true
           if [ "${n:-0}" -gt 0 ]; then echo "::warning::The builder had $n tool call(s) denied"; fi
-      # One structured line per AI run, picked up by telemetry.yml. Metrics only: no prompts, arguments or secrets.
+      # One structured line per AI run, picked up by the telemetry action. Metrics only: no prompts, arguments or secrets.
       - name: Record the build run (factory telemetry)
         if: always()
         env:
