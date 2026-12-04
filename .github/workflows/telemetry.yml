@@ -21,6 +21,8 @@ on:
 # builder could rewrite history. The App's ID and key are **environment** secrets on `telemetry` (deployment
 # branches: main only), read only by the job below. `secrets: inherit` never carries environment secrets, so no
 # AI job can receive them, and runs from other branches can't reach them (v0.6.4). Workflow files are gated.
+# The caller must still pass `secrets: inherit` to this job: without it GitHub leaves `secrets` empty here, even
+# for this job's own environment secrets. No step below references any secret except the two TELEMETRY_* ones.
 #
 # Residual risk if that key leaks: the App has Contents:write (no Workflows) on every repo it's installed on.
 # The holder could push non-workflow files or tags to unprotected refs there, though never to main (main
