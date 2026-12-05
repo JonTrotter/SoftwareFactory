@@ -17,3 +17,7 @@
 +#[test]
 +    #[tokio::test]
 +    expect(screen.getByText("Skip to main content")).toBeVisible()
++    const t = rows.at(0);
++    Deno.test("x", () => {})
++    pytest.raises(ValueError)
++import pytest

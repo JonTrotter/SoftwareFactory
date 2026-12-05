@@ -91,20 +91,23 @@ jobs:
           removed=$(git diff --no-renames --diff-filter=D --name-only "$BASE"...HEAD | grep -E '(\.test\.|\.spec\.|_test\.|/tests?/|/e2e/)' || true)
           # Test-framework skips and focus (JS/TS: it/test/describe/context/suite with modifier chains and
           # skip/only/fixme/todo/skipIf, x- and f-prefixed tests, this/ctx skips; Rust ignore attributes incl. cfg_attr;
-          # Python skip/xfail decorators, imperative skips and the skip exception; Go Skip/SkipNow/Skipf on any receiver).
+          # node:test and Deno; Python skip/xfail marks anywhere, imperative skips, expected failures and the skip
+          # exception; Go Skip/SkipNow/Skipf on any receiver).
           # Iterator-style skip calls with a number (Rust, LINQ) and Python's exit call don't match (SoftwareFactory#10,
           # #11, #12). .github/gates-fixtures/ holds lines that must and must not match; the self-test below runs them.
-          skip_re='^\+(.*[^A-Za-z0-9_$.])?((it|test|describe|context|suite)(\.(concurrent|describe|parallel|serial|sequential))*\.(skip|only|fixme|todo)(If|Unless)?\b|x(it|test|describe)\(|f(it|describe)\(|(this|ctx|context|pytest)\.skip\(|@(unittest\.)?skip(If|Unless)?\b|@pytest\.mark\.(skip|skipif|xfail)\b)|^\+.*(#\[ignore\b|#\[cfg_attr\(.*\bignore\)\]|\bself\.skipTest\(|\bSkipTest\b|[A-Za-z0-9_)]\.Skip(Now)?\(\)|[A-Za-z0-9_)]\.Skipf?\(["`])'
+          skip_re='^\+(.*[^A-Za-z0-9_$.])?((it|test|describe|context|suite)(\.(concurrent|describe|parallel|serial|sequential))*\.(skip|only|fixme|todo)(If|Unless)?\b|x(it|test|describe)\(|f(it|describe)\(|(this|ctx|context|pytest|t)\.skip\(|t\.todo\(|@(unittest\.)?(skip(If|Unless)?|expectedFailure)\b)|^\+.*(\bpytest\.mark\.(skip|skipif|xfail)\b|\bpytest\.(xfail|importorskip)\(|\bDeno\.test\.(only|ignore)\b|#\[ignore\b|#\[cfg_attr\(.*\bignore\)\]|\bself\.skipTest\(|\bSkipTest\b|[A-Za-z0-9_)]\.Skip(Now)?\(\)|[A-Za-z0-9_)]\.Skipf?\(["`])'
           if [ -f .github/gates-fixtures/skips-match.txt ]; then
             miss=$(grep -vE "$skip_re" .github/gates-fixtures/skips-match.txt || true)
             false_hit=$(grep -E "$skip_re" .github/gates-fixtures/skips-no-match.txt || true)
             if [ -n "$miss$false_hit" ]; then
               echo "::error::The skip pattern failed its fixtures."; echo "missed: $miss"; echo "false hits: $false_hit"; exit 1
             fi
+          else
+            echo "::notice::Skip-pattern self-test not run here: its fixtures live in the factory repo, whose CI tests this same pattern."
           fi
-          # Not scanned: the changelog, docs/ and the fixtures, which quote the patterns without skipping anything.
+          # Not scanned: the changelog, Markdown under docs/ and the fixtures, which quote the patterns without skipping anything.
           # Other Markdown is scanned, since doctests can run from it.
-          skips=$(git diff --no-renames "$BASE"...HEAD -U0 -- . ':!CHANGELOG.md' ':!docs/**' ':!.github/gates-fixtures/**' | grep -E "$skip_re" || true)
+          skips=$(git diff --no-renames "$BASE"...HEAD -U0 -- . ':!CHANGELOG.md' ':!docs/**/*.md' ':!.github/gates-fixtures/**' | grep -E "$skip_re" || true)
           # Test cases removed from inside files (sandbox test 2): JS/TS test()/it(), Rust #[test], Python def test_, Go func Test.
           decl='(\b(test|it)(\.each\([^)]*\))?\(\s*["'"'"'`]|#\[(tokio::)?test\]|\bdef test_|\bfunc Test)'
           diff=$(git diff --no-renames "$BASE"...HEAD -U0 -- . ':!*.md')

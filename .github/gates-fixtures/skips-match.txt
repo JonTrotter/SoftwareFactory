@@ -40,3 +40,14 @@
 +	b.Skip("x")
 +	tt.Skip("x")
 +	s.T().Skip("x")
++  test("x", (t) => { t.skip("later") })
++    t.todo("later")
++pytestmark = pytest.mark.skip(reason="x")
++    pytest.param(1, marks=pytest.mark.skip(reason="x")),
++    pytest.param(2, marks=pytest.mark.xfail),
++Deno.test.only("x", () => {})
++Deno.test.ignore("x", () => {})
++    pytest.xfail("x")
++np = pytest.importorskip("numpy")
++@unittest.expectedFailure
++    @expectedFailure
