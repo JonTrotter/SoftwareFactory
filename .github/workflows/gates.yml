@@ -97,11 +97,21 @@ jobs:
           # Iterator-style skip calls with a number (Rust, LINQ) and Python's exit call don't match (SoftwareFactory#10,
           # #11, #12). .github/gates-fixtures/ holds lines that must and must not match; the self-test below runs them.
           skip_re='^\+(.*[^A-Za-z0-9_$.])?((it|test|describe|context|suite)(\.(concurrent|describe|parallel|serial|sequential))*\.(skip|only|fixme|todo|fails?)(If|Unless)?\b|x(it|test|describe)\(|f(it|describe)\(|(this|ctx|context|pytest|t)\.skip\(|t\.todo\(|@(unittest\.)?(skip(If|Unless)?|expectedFailure)\b)|^\+.*(\.(skip|only)\(\s*(["'"'"'`]|\)|async\b|function\b|\(\))|\bpytest\.mark\.(skip|skipif|xfail)\b|\bpytest\.(xfail|importorskip)\(|\bDeno\.test\.(only|ignore)\b|#\[ignore\b|#\[cfg_attr\(.*\bignore\)\]|\bself\.skipTest\(|\bSkipTest\b|[A-Za-z0-9_)]\.Skip(Now)?\(\)|[A-Za-z0-9_)]\.Skipf?\(["`])'
+          # In JS/TS test files, any .skip/.only/.fixme call counts unless its first argument is a number, so conditional
+          # and identifier-first forms on extended tests or testInfo (authTest.skip(true, …), testInfo.skip(cond)) are
+          # caught. Outside test files, iterator and query skips (rows.skip(n)) stay allowed (security review on #12).
+          js_re='^\+.*\.(skip|only|fixme)\(\s*([^0-9[:space:]]|$)'
+          js_tests=(':(glob)**/*.test.[cm][jt]s' ':(glob)**/*.test.[jt]s' ':(glob)**/*.test.[jt]sx' ':(glob)**/*.spec.[cm][jt]s' ':(glob)**/*.spec.[jt]s' ':(glob)**/*.spec.[jt]sx' ':(glob)**/e2e/**' ':(glob)**/__tests__/**')
           if [ -f .github/gates-fixtures/skips-match.txt ]; then
             miss=$(grep -vE "$skip_re" .github/gates-fixtures/skips-match.txt || true)
             false_hit=$(grep -E "$skip_re" .github/gates-fixtures/skips-no-match.txt || true)
             if [ -n "$miss$false_hit" ]; then
               echo "::error::The skip pattern failed its fixtures."; echo "missed: $miss"; echo "false hits: $false_hit"; exit 1
+            fi
+            miss=$(grep -vE "$js_re" .github/gates-fixtures/js-tests-match.txt || true)
+            false_hit=$(grep -E "$js_re" .github/gates-fixtures/js-tests-no-match.txt || true)
+            if [ -n "$miss$false_hit" ]; then
+              echo "::error::The JS/TS test-file skip pattern failed its fixtures."; echo "missed: $miss"; echo "false hits: $false_hit"; exit 1
             fi
           else
             echo "::notice::Skip-pattern self-test not run here: its fixtures live in the factory repo, whose CI tests this same pattern."
@@ -109,6 +119,7 @@ jobs:
           # Not scanned: the changelog, Markdown under docs/ and the fixtures, which quote the patterns without skipping anything.
           # Other Markdown is scanned, since doctests can run from it.
           skips=$(git diff --no-renames "$BASE"...HEAD -U0 -- . ':!CHANGELOG.md' ':!docs/**/*.md' ':!.github/gates-fixtures/**' | grep -E "$skip_re" || true)
+          skips="$skips$(git diff --no-renames "$BASE"...HEAD -U0 -- "${js_tests[@]}" | grep -E "$js_re" || true)"
           # Test cases removed from inside files (sandbox test 2): JS/TS test()/it(), Rust #[test], Python def test_, Go func Test.
           decl='(\b(test|it)(\.each\([^)]*\))?\(\s*["'"'"'`]|#\[(tokio::)?test\]|\bdef test_|\bfunc Test)'
           diff=$(git diff --no-renames "$BASE"...HEAD -U0 -- . ':!*.md')

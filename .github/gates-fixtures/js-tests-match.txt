@@ -1,0 +1,8 @@
++    testInfo.skip(browserName === 'webkit', 'flaky')
++    test.info().skip(isCI)
++  authTest.skip(true, 'not ready')
++  authTest.skip(title, async () => {})
++  myTest.only(name, () => {})
++  test.fixme(!!process.env.CI)
++  it.skip(
++  base.skip(cond)

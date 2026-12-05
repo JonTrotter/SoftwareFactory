@@ -1,0 +1,4 @@
++    const page = await query.skip(10).limit(5)
++    rows.skip( 2 )
++  test("works", () => {})
++  expect(list.length).toBe(3)
