@@ -8,3 +8,6 @@
 +  base.skip(cond)
 +  testInfo.skip(0 === 0)
 +  authTest.skip(1, 'x')
++  beforeEach(({}, testInfo) => testInfo.skip(!!process.env.CI))
++  beforeEach((c) => c.skip(isCI))
++    test.info().skip(isCI)

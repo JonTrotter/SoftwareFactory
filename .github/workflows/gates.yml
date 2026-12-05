@@ -104,12 +104,13 @@ jobs:
           # Iterator-style skip calls with a number (Rust, LINQ) and Python's exit call don't match (SoftwareFactory#10,
           # #11, #12). .github/gates-fixtures/ holds lines that must and must not match; the self-test below runs them.
           skip_re='^\+(.*[^A-Za-z0-9_$.])?((it|test|describe|context|suite)(\.(concurrent|describe|parallel|serial|sequential))*\.(skip|only|fixme|todo|fails?)(If|Unless)?\b|x(it|test|describe)\(|f(it|describe)\(|(this|ctx|context|pytest|t)\.skip\(|t\.todo\(|@(unittest\.)?(skip(If|Unless)?|expectedFailure)\b)|^\+.*(\.(skip|only)\(\s*(["'"'"'`]|\)|async\b|function\b|\(\))|\bpytest\.mark\.(skip|skipif|xfail)\b|\bpytest\.(xfail|importorskip)\(|\bDeno\.test\.(only|ignore)\b|#\[ignore\b|#\[cfg_attr\(.*\bignore\)\]|\bself\.skipTest\(|\bSkipTest\b|[A-Za-z0-9_)]\.Skip(Now)?\(\)|[A-Za-z0-9_)]\.Skipf?\(["`])'
-          # In JS/TS test files, any .skip/.only/.fixme call counts unless its only argument is a number, so conditional
-          # and identifier-first forms on extended tests or testInfo (authTest.skip(true, …), testInfo.skip(cond)) are
-          # caught. Outside test files, iterator and query skips (rows.skip(n)) stay allowed (security review on #12).
+          # In any JS/TS file, a .skip/.only/.fixme call counts unless its only argument is a number. That catches
+          # conditional and identifier-first forms on extended tests, testInfo or a context parameter, in tests and in
+          # setup, fixture and helper files that disable every test using them (authTest.skip(true, …),
+          # testInfo.skip(cond), beforeEach((c) => c.skip(isCI))). A JS query or iterator skip with a variable argument
+          # needs a human; Rust, LINQ and Python iterator skips stay allowed (security review on #12).
           js_re='^\+.*\.(skip|only|fixme)\(\s*([^0-9[:space:]]|$|[0-9]+\s*[^0-9[:space:])])'
-          js_tests=(':(glob)**/*.test.[cm][jt]s' ':(glob)**/*.test.[jt]s' ':(glob)**/*.test.[jt]sx' ':(glob)**/*.spec.[cm][jt]s' ':(glob)**/*.spec.[jt]s' ':(glob)**/*.spec.[jt]sx' ':(glob)**/e2e/**' ':(glob)**/__tests__/**')
-          for d in test tests; do for e in js jsx ts tsx mjs cjs mts cts; do js_tests+=(":(glob)**/$d/**/*.$e"); done; done
+          js_tests=(':(glob)**/*.[jt]s' ':(glob)**/*.[jt]sx' ':(glob)**/*.[cm][jt]s')
           fx=.github/gates-fixtures
           check_fixtures() { # $1 = fixture name, $2 = pattern
             local miss false_hit
