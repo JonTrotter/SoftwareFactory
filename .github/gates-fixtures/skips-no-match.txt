@@ -21,3 +21,6 @@
 +    Deno.test("x", () => {})
 +    pytest.raises(ValueError)
 +import pytest
++    let a = rows.iter().skip(count);
++    const page = query.skip(offset).limit(20);
++    stream.skip(n);

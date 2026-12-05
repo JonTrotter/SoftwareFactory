@@ -51,3 +51,12 @@
 +np = pytest.importorskip("numpy")
 +@unittest.expectedFailure
 +    @expectedFailure
++  authTest.skip("x", async () => {})
++  myTest.only("x", () => {})
++    .skip("x", () => {})
++  bench.skip("x", () => {})
++  t2.skip()
++  Scenario.skip('x', ({ I }) => {})
++  it.only(`x`, function () {})
++  test.fail("x", async () => {})
++  it.fails("x", () => {})
