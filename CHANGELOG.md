@@ -8,7 +8,7 @@
   - **Python:** `pytest.mark.skip` and `unittest.skip`.
   - **Go:** `t.Skip(`, `t.SkipNow(` and `t.Skipf(`.
 
-  The removed-test count check is unchanged.
+  Markdown files are no longer scanned for skips, since docs that quote the patterns skip nothing; the test-count check already ignored them. The removed-test count check is unchanged.
 - **The reviewer gets 60 turns, up from 40.** Reviews of large gated build PRs (human-help-desk#69, #72) finished their work in 41 or 42 turns and then failed `review / review` for exceeding the cap, which needed an empty commit to re-run (#8). 60 matches respond, fix-checks and resolve-conflicts. `timeout-minutes` still bounds the job.
 
 ## 0.6.7 (2026-12-04)
