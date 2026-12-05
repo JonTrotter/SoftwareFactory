@@ -8,7 +8,9 @@
 #   - After max-rounds attempts on one PR, it hands off the same way.
 # Merges, never rebases, so nobody's branch is force-pushed.
 #
-# A project calls this on `push` to its default branch, on a schedule as a backstop, and on workflow_dispatch.
+# A project calls this on `push` to its default branch, right after each build (a build PR that opens conflicting
+# gets no pull_request runs at all, SoftwareFactory#14), on a schedule as a backstop, and on workflow_dispatch.
+# PRs whose current head commit was already handed to a human are left out of the sweep, so it never loops on them.
 name: factory-resolve-conflicts
 
 on:
@@ -68,14 +70,26 @@ jobs:
         run: |
           set -euo pipefail
           owner=${GITHUB_REPOSITORY%/*}; repo=${GITHUB_REPOSITORY#*/}
-          q='query($o:String!,$r:String!){repository(owner:$o,name:$r){pullRequests(states:OPEN,first:50){nodes{number isDraft mergeable headRepositoryOwner{login} labels(first:20){nodes{name}}}}}}'
+          q='query($o:String!,$r:String!){repository(owner:$o,name:$r){pullRequests(states:OPEN,first:50){nodes{number isDraft mergeable headRefOid headRepositoryOwner{login} labels(first:20){nodes{name}}}}}}'
           # GitHub computes mergeability lazily after a push, so UNKNOWN means "ask again shortly".
           for i in $(seq 1 12); do
             nodes=$(gh api graphql -f query="$q" -f o="$owner" -f r="$repo" --jq '.data.repository.pullRequests.nodes')
             jq -e --arg o "$owner" 'any(.[]; .headRepositoryOwner.login == $o and (.isDraft | not) and .mergeable == "UNKNOWN")' <<<"$nodes" >/dev/null || break
             sleep 10
           done
-          prs=$(jq -c --arg o "$owner" '[.[] | select(.headRepositoryOwner.login == $o and (.isDraft | not) and .mergeable == "CONFLICTING") | .number]' <<<"$nodes")
+          candidates=$(jq -r --arg o "$owner" '.[] | select(.headRepositoryOwner.login == $o and (.isDraft | not) and .mergeable == "CONFLICTING") | "\(.number) \(.headRefOid)"' <<<"$nodes")
+          # Leave out PRs whose head commit was already handed to a human (the round limit, gated paths or workflow
+          # files), so the sweep doesn't start a runner for them on every push. The resolve job checks again.
+          prs='[]'
+          while read -r n sha; do
+            [ -n "$n" ] || continue
+            handoffs=$(gh api "repos/$GITHUB_REPOSITORY/issues/$n/comments" --paginate --jq '.[] | select(.body | startswith("<!-- factory-resolve-conflicts handoff")) | .body | split("\n")[0]' </dev/null)
+            if printf '%s\n' "$handoffs" | grep -F -- "sha=$sha " >/dev/null; then
+              echo "#$n: head $sha was already handed to a human; skipping."
+              continue
+            fi
+            prs=$(jq -c --argjson n "$n" '. + [$n]' <<<"$prs")
+          done <<<"$candidates"
           # A human (or the builder) resolved the conflict: lift the conflict handoff so the PR can finish normally.
           for n in $(jq -r '.[] | select(.mergeable == "MERGEABLE" and any(.labels.nodes[]; .name == "factory:conflict")) | .number' <<<"$nodes"); do
             gh pr edit "$n" --repo "$GITHUB_REPOSITORY" --remove-label factory:conflict && echo "cleared factory:conflict on #$n"
