@@ -107,14 +107,16 @@ jobs:
           # Iterator-style skip calls with a number (Rust, LINQ) and Python's exit call don't match (SoftwareFactory#10,
           # #11, #12). .github/gates-fixtures/ holds lines that must and must not match; the self-test below runs them.
           skip_re='^\+(.*[^A-Za-z0-9_$.])?((it|test|describe|context|suite)(\.(concurrent|describe|parallel|serial|sequential))*\.(skip|only|fixme|todo|fails?)(If|Unless)?\b|x(it|test|describe)\(|f(it|describe)\(|(this|ctx|context|pytest|t)\.skip\(|t\.todo\(|@(unittest\.)?(skip(If|Unless)?|expectedFailure)\b)|^\+.*(\.(skip|only)\(\s*(["'"'"'`]|\)|async\b|function\b|\(\))|\bmark\.(skip|skipif|xfail)\b|\bpytest\.(xfail|importorskip)\(|\bDeno\.test\.(only|ignore)\b|#\[ignore\b|#\[cfg_attr\(.*\bignore\)\]|\bself\.skipTest\(|\bSkipTest\b|[A-Za-z0-9_)]\.Skip(Now)?\(\)|[A-Za-z0-9_)]\.Skipf?\(["`])'
-          # In any JS/TS file, a .skip/.only/.fixme call counts unless its only argument is a number. That catches
+          # In any JS/TS file, a .skip/.only/.fixme call counts unless its only argument is a number and its result is
+          # chained (q.skip(10).limit(5)); a lone non-zero number that ends the statement is a truthy skip condition in
+          # Playwright and Vitest (testInfo.skip(1)), so it counts. That catches
           # conditional and identifier-first forms on extended tests, testInfo or a context parameter, in tests and in
           # setup, fixture and helper files that disable every test using them (authTest.skip(true, …),
           # testInfo.skip(cond), beforeEach((c) => c.skip(isCI))). A JS query or iterator skip with a variable argument
           # needs a human; Rust, LINQ and Python iterator skips stay allowed (security review on #12).
-          js_re='^\+.*\.(skip|only|fixme)\(\s*([^0-9[:space:]]|$|[0-9]+\s*[^0-9[:space:])])'
+          js_re='^\+.*\.(skip|only|fixme)\(\s*([^0-9[:space:]]|$|[0-9]+\s*[^0-9[:space:])])|^\+.*\.(skip|fixme)\(\s*[0-9]*[1-9][0-9]*\s*\)\s*([^.[:space:]]|$)'
           # Python too: a skip through an aliased pytest module or an imported mark object is caught by its argument.
-          js_tests=(':(glob)**/*.[jt]s' ':(glob)**/*.[jt]sx' ':(glob)**/*.[cm][jt]s' ':(glob)**/*.py')
+          js_tests=(':(glob)**/*.[jt]s' ':(glob)**/*.[jt]sx' ':(glob)**/*.[cm][jt]s' ':(glob)**/*.py' ':(glob)**/*.vue' ':(glob)**/*.svelte' ':(glob)**/*.astro')
           fx=.github/gates-fixtures
           check_fixtures() { # $1 = fixture name, $2 = pattern
             local miss false_hit
@@ -152,7 +154,8 @@ jobs:
           plus_files=$(git diff --no-renames --diff-filter=AM --name-only "$BASE"...HEAD | grep -E "$run_re" | grep -v '\.md$' || true)
           if [ -n "$plus_files" ]; then
             mapfile -t pf < <(printf '%s\n' "$plus_files" | sed 's/^/:(literal)/')
-            plus=$(git diff "${dt[@]}" "$BASE"...HEAD -U0 -- "${pf[@]}" | grep -E '^\+[^+]' | grep -cE "$decl" || true)
+            # Commented-out declarations (# def test_x, // it("x")) don't count as added tests.
+            plus=$(git diff "${dt[@]}" "$BASE"...HEAD -U0 -- "${pf[@]}" | grep -E '^\+[^+]' | grep -vE '^\+\s*(#|//|/\*|\*)' | grep -cE "$decl" || true)
           fi
           echo "test cases: $plus added, $minus removed"
           if [ -n "$attrs" ]; then

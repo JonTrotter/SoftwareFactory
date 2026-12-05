@@ -13,3 +13,7 @@
 +    test.info().skip(isCI)
 +    pt.skip(reason="x")
 +    pytest.skip(msg)
++    testInfo.skip(1)
++    authTest.fixme(1)
++  beforeEach((c) => c.skip(1))
++    rows.skip( 2 )
