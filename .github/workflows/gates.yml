@@ -102,8 +102,9 @@ jobs:
           # A PR's own .gitattributes could mark tests binary or -diff and hide every line below, so content diffs force
           # text and skip external drivers, and a PR that changes any .gitattributes needs a human (security review on #12).
           dt=(--no-renames --text --no-ext-diff --no-textconv)
-          attrs=$(git diff --no-renames --name-only "$BASE"...HEAD | grep -E '(^|/)\.gitattributes$' || true)
-          removed=$(git diff --no-renames --diff-filter=D --name-only "$BASE"...HEAD | grep -E "$test_path_re" || true)
+          # core.quotePath=false: file names with non-ASCII bytes print as-is, so the anchored path patterns still match.
+          attrs=$(git -c core.quotePath=false diff --no-renames --name-only "$BASE"...HEAD | grep -E '(^|/)\.gitattributes$' || true)
+          removed=$(git -c core.quotePath=false diff --no-renames --diff-filter=D --name-only "$BASE"...HEAD | grep -E "$test_path_re" || true)
           # Test-framework skips and focus (JS/TS: it/test/describe/context/suite with modifier chains and
           # skip/only/fixme/todo/skipIf, x- and f-prefixed tests, this/ctx skips; Rust ignore attributes incl. cfg_attr;
           # node:test and Deno; any receiver's .skip/.only called with a title, a function or nothing (extended
@@ -162,7 +163,7 @@ jobs:
           # Added test cases count only in files that still run as tests (test paths, or Rust, whose unit tests live in
           # src/), so test bodies moved into a file that no longer runs don't offset the deletion (security review on #12).
           plus=0
-          plus_files=$(git diff --no-renames --diff-filter=AM --name-only "$BASE"...HEAD | grep -E "$run_re" | grep -v '\.md$' || true)
+          plus_files=$(git -c core.quotePath=false diff --no-renames --diff-filter=AM --name-only "$BASE"...HEAD | grep -E "$run_re" | grep -v '\.md$' || true)
           if [ -n "$plus_files" ]; then
             mapfile -t pf < <(printf '%s\n' "$plus_files" | sed 's/^/:(literal)/')
             # Commented-out declarations (# def test_x, // it("x")) don't count as added tests; Rust's #[test] does.
