@@ -2,13 +2,13 @@
 
 ## 0.6.8 (2026-12-05)
 
-- **The test-skip gate matches test-framework skips only.** `No tests deleted or skipped` flagged any added line containing `.skip(` or `xit(`, so Rust's `Iterator::skip` (`std::env::args().skip(1)`) and Python's `sys.exit(` failed the gate. The builder rightly refused to change code to satisfy a false positive and handed off, which stalled ungated PRs (#10, #11; human-help-desk#76). The pattern now matches:
-  - **JS/TS:** `it`, `test`, `describe`, `context`, `suite` or `test.describe` followed by `.skip(`, `.only(` or `.fixme(`; also `xit(`, `xdescribe(` and `test.todo`, each at a word boundary.
-  - **Rust:** `#[ignore]` and `#[ignore = "…"]`.
-  - **Python:** `pytest.mark.skip` and `unittest.skip`.
-  - **Go:** `t.Skip(`, `t.SkipNow(` and `t.Skipf(`.
+- **The test-skip gate matches test-framework skips, not ordinary code.** `No tests deleted or skipped` flagged any added line containing `.skip(` or `xit(`, so Rust's `Iterator::skip` (`std::env::args().skip(1)`) and Python's `sys.exit(` failed the gate. The builder rightly refused to change code to satisfy a false positive and handed off, which stalled ungated PRs (#10, #11; human-help-desk#76). The pattern now matches skips and focus by framework, and catches more real skips than before:
+  - **JS/TS:** `it`, `test`, `describe`, `context` and `suite`, with modifier chains (`test.concurrent.skip(`, `test.describe.serial.only(`), and `skip`, `only`, `fixme`, `todo`, `skipIf`, `.skip.each`. Also `xit`/`xtest`/`xdescribe`, `fit`/`fdescribe`, and `this.skip()` / `ctx.skip()`.
+  - **Rust:** `#[ignore]`, `#[ignore = "…"]` and `#[cfg_attr(…, ignore)]`.
+  - **Python:** `@pytest.mark.skip`/`skipif`/`xfail`, `pytest.skip(`, `@skip`/`@unittest.skip`, `self.skipTest(` and `SkipTest`.
+  - **Go:** `Skip`, `SkipNow` and `Skipf` on any receiver (`t.`, `b.`, `s.T().`), but not a numeric `.Skip(10)` (LINQ).
 
-  Markdown files are no longer scanned for skips, since docs that quote the patterns skip nothing; the test-count check already ignored them. The removed-test count check is unchanged.
+  `.github/gates-fixtures/` holds 42 lines that must match and 19 that must not. The gate checks the pattern against them on every run and fails if either set is wrong (security review on #12). `CHANGELOG.md`, `docs/` and the fixtures aren't scanned, because they quote the patterns. Other Markdown is still scanned, since doctests can run from it. Both diffs now use `--no-renames`, so renaming a test file to something that doesn't run counts as deleting it. A legitimate test-file rename now needs a human.
 - **The reviewer gets 60 turns, up from 40.** Reviews of large gated build PRs (human-help-desk#69, #72) finished their work in 41 or 42 turns and then failed `review / review` for exceeding the cap, which needed an empty commit to re-run (#8). 60 matches respond, fix-checks and resolve-conflicts. `timeout-minutes` still bounds the job.
 
 ## 0.6.7 (2026-12-04)
