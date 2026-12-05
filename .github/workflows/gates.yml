@@ -87,6 +87,11 @@ jobs:
           BASE: ${{ github.event.pull_request.base.sha }}
         run: |
           set -euo pipefail
+          # --text diffs can carry a binary file's raw bytes. GNU grep stops printing matches once it sees a NUL, and
+          # hides lines with invalid UTF-8, so every scan of diff output goes through scan (grep -a under the C
+          # locale). The self-test below fails if scan ever stops seeing past a NUL (security review on #12).
+          export LC_ALL=C
+          scan() { grep -a "$@"; }
           # Test files by convention: *.test.*, *.spec.*, *_test.*, pytest's test_*.py, and anything under tests/, test/, e2e/
           # or __tests__/ at any depth, including the repo root (security review on #12).
           test_path_re='(\.test\.|\.spec\.|_test\.|(^|/)test_[^/]*\.py$|(^|/)(tests?|e2e|__tests__)/)'
@@ -135,6 +140,7 @@ jobs:
                 [ -s "$fx/$f-$k.txt" ] || { echo "::error::Fixture $fx/$f-$k.txt is missing or empty."; exit 1; }
               done
             done
+            printf '+\0PNG\n+  x%s("x")\n' it | scan -E "$skip_re" >/dev/null || { echo "::error::The skip scan is blinded by binary data."; exit 1; }
             check_fixtures skips "$skip_re"
             check_fixtures js-tests "$js_re"
             check_fixtures test-paths "$test_path_re"
@@ -145,14 +151,14 @@ jobs:
           fi
           # Not scanned: the changelog, Markdown under docs/ and the fixtures, which quote the patterns without skipping anything.
           # Other Markdown is scanned, since doctests can run from it.
-          skips=$(git diff "${dt[@]}" "$BASE"...HEAD -U0 -- . ':!CHANGELOG.md' ':!docs/**/*.md' ':!.github/gates-fixtures/**' | grep -E "$skip_re" || true)
-          js_hits=$(git diff "${dt[@]}" "$BASE"...HEAD -U0 -- "${js_tests[@]}" | grep -E "$js_re" || true)
-          go_hits=$(git diff "${dt[@]}" "$BASE"...HEAD -U0 -- ':(glob)**/*_test.go' | grep -E "$go_re" || true)
+          skips=$(git diff "${dt[@]}" "$BASE"...HEAD -U0 -- . ':!CHANGELOG.md' ':!docs/**/*.md' ':!.github/gates-fixtures/**' | scan -E "$skip_re" || true)
+          js_hits=$(git diff "${dt[@]}" "$BASE"...HEAD -U0 -- "${js_tests[@]}" | scan -E "$js_re" || true)
+          go_hits=$(git diff "${dt[@]}" "$BASE"...HEAD -U0 -- ':(glob)**/*_test.go' | scan -E "$go_re" || true)
           skips=$(printf '%s\n%s\n%s\n' "$skips" "$js_hits" "$go_hits" | sed '/^$/d')
           # Test cases removed from inside files (sandbox test 2): JS/TS test()/it(), Rust #[test], Python def test_, Go func Test.
           decl='(\b(test|it)(\.each\([^)]*\))?\(\s*["'"'"'`]|#\[(tokio::)?test\]|\bdef test_|\bfunc Test)'
           diff=$(git diff "${dt[@]}" "$BASE"...HEAD -U0 -- . ':!*.md')
-          minus=$(printf '%s\n' "$diff" | grep -E '^-[^-]' | grep -cE "$decl" || true)
+          minus=$(printf '%s\n' "$diff" | scan -E '^-[^-]' | scan -cE "$decl" || true)
           # Added test cases count only in files that still run as tests (test paths, or Rust, whose unit tests live in
           # src/), so test bodies moved into a file that no longer runs don't offset the deletion (security review on #12).
           plus=0
@@ -160,7 +166,7 @@ jobs:
           if [ -n "$plus_files" ]; then
             mapfile -t pf < <(printf '%s\n' "$plus_files" | sed 's/^/:(literal)/')
             # Commented-out declarations (# def test_x, // it("x")) don't count as added tests; Rust's #[test] does.
-            plus=$(git diff "${dt[@]}" "$BASE"...HEAD -U0 -- "${pf[@]}" | grep -E '^\+[^+]' | grep -vE '^\+\s*(#[^[]|#$|//|/\*|\*)' | grep -cE "$decl" || true)
+            plus=$(git diff "${dt[@]}" "$BASE"...HEAD -U0 -- "${pf[@]}" | scan -E '^\+[^+]' | scan -vE '^\+\s*(#[^[]|#$|//|/\*|\*)' | scan -cE "$decl" || true)
           fi
           echo "test cases: $plus added, $minus removed"
           if [ -n "$attrs" ]; then
