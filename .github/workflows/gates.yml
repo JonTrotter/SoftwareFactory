@@ -88,7 +88,9 @@ jobs:
         run: |
           set -euo pipefail
           removed=$(git diff --diff-filter=D --name-only "$BASE"...HEAD | grep -E '(\.test\.|\.spec\.|_test\.|/tests?/|/e2e/)' || true)
-          skips=$(git diff "$BASE"...HEAD -U0 | grep -E '^\+.*(\.skip\(|\.only\(|#\[ignore\]|xit\(|test\.todo)' || true)
+          # Test-framework skips only: `it/test/describe/context/suite/test.describe .skip|only|fixme(`, `xit(`/`xdescribe(`,
+          # `test.todo`, Rust's `#[ignore]`/`#[ignore = "…"]`, Python's `pytest.mark.skip`/`unittest.skip`, Go's `t.Skip(`. A bare `.skip(` also matched `Iterator::skip` and `sys.exit(` (SoftwareFactory#10, #11).
+          skips=$(git diff "$BASE"...HEAD -U0 | grep -E '^\+(.*[^A-Za-z0-9_$.])?((it|test|describe|context|suite|test\.describe)\.(skip|only|fixme)\(|x(it|describe)\(|test\.todo)|^\+.*(#\[ignore( *=.*)?\]|(pytest\.mark|unittest)\.skip|\bt\.Skip(Now|f)?\()' || true)
           # Test cases removed from inside files (sandbox test 2): JS/TS test()/it(), Rust #[test], Python def test_, Go func Test.
           decl='(\b(test|it)(\.each\([^)]*\))?\(\s*["'"'"'`]|#\[(tokio::)?test\]|\bdef test_|\bfunc Test)'
           diff=$(git diff "$BASE"...HEAD -U0 -- . ':!*.md')

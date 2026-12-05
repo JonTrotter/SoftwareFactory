@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.6.8 (2026-12-05)
+
+- **The test-skip gate matches test-framework skips only.** `No tests deleted or skipped` flagged any added line containing `.skip(` or `xit(`, so Rust's `Iterator::skip` (`std::env::args().skip(1)`) and Python's `sys.exit(` failed the gate. The builder rightly refused to change code to satisfy a false positive and handed off, which stalled ungated PRs (#10, #11; human-help-desk#76). The pattern now matches:
+  - **JS/TS:** `it`, `test`, `describe`, `context`, `suite` or `test.describe` followed by `.skip(`, `.only(` or `.fixme(`; also `xit(`, `xdescribe(` and `test.todo`, each at a word boundary.
+  - **Rust:** `#[ignore]` and `#[ignore = "…"]`.
+  - **Python:** `pytest.mark.skip` and `unittest.skip`.
+  - **Go:** `t.Skip(`, `t.SkipNow(` and `t.Skipf(`.
+
+  The removed-test count check is unchanged.
+- **The reviewer gets 60 turns, up from 40.** Reviews of large gated build PRs (human-help-desk#69, #72) finished their work in 41 or 42 turns and then failed `review / review` for exceeding the cap, which needed an empty commit to re-run (#8). 60 matches respond, fix-checks and resolve-conflicts. `timeout-minutes` still bounds the job.
+
 ## 0.6.7 (2026-12-04)
 
 - **The telemetry collector is a composite action, not a reusable workflow.** GitHub leaves a called workflow's `secrets` context empty unless the caller passes secrets, even for environment secrets on the called job. So the 0.6.4 to 0.6.6 collector never received its App ID and failed on its first live run (human-help-desk#63). Passing `secrets: inherit` would have handed every repository secret, including the builder and reviewer App keys and the Claude token, to a job that parses attacker-influenced log text and pushes a branch (security review on human-help-desk#63). Instead, `.github/actions/telemetry` holds the collector's steps. The project stub's `telemetry` job is now a plain job with `environment: telemetry` that passes the App's ID and key as inputs, so only the telemetry key is ever in scope. `.github/workflows/telemetry.yml` is removed. **Upgrade step:** run `copier update` to 0.6.7, which rewrites the `telemetry` job. A hand-edited stub needs the job copied from `template/.github/workflows/factory.yml.jinja`. Nothing else changes: the environment, its secrets and the ruleset stay as they are.
