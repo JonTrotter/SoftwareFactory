@@ -14,7 +14,8 @@
     "AGENTS.md",
     "CLAUDE.md",
     "CODEOWNERS",
-    "factory.json"
+    "factory.json",
+    ".gitattributes"
   ],
   "securityPaths": [
     ".github/workflows/",

@@ -91,6 +91,10 @@ jobs:
           # or __tests__/ at any depth, including the repo root (security review on #12).
           test_path_re='(\.test\.|\.spec\.|_test\.|(^|/)test_[^/]*\.py$|(^|/)(tests?|e2e|__tests__)/)'
           # --no-renames: a renamed test file (e.g. tests/test_x.py -> tests/x_cases.py) counts as a deletion, not a rename.
+          # A PR's own .gitattributes could mark tests binary or -diff and hide every line below, so content diffs force
+          # text and skip external drivers, and a PR that changes any .gitattributes needs a human (security review on #12).
+          dt=(--no-renames --text --no-ext-diff --no-textconv)
+          attrs=$(git diff --no-renames --name-only "$BASE"...HEAD | grep -E '(^|/)\.gitattributes$' || true)
           removed=$(git diff --no-renames --diff-filter=D --name-only "$BASE"...HEAD | grep -E "$test_path_re" || true)
           # Test-framework skips and focus (JS/TS: it/test/describe/context/suite with modifier chains and
           # skip/only/fixme/todo/skipIf, x- and f-prefixed tests, this/ctx skips; Rust ignore attributes incl. cfg_attr;
@@ -129,21 +133,25 @@ jobs:
           fi
           # Not scanned: the changelog, Markdown under docs/ and the fixtures, which quote the patterns without skipping anything.
           # Other Markdown is scanned, since doctests can run from it.
-          skips=$(git diff --no-renames "$BASE"...HEAD -U0 -- . ':!CHANGELOG.md' ':!docs/**/*.md' ':!.github/gates-fixtures/**' | grep -E "$skip_re" || true)
-          skips="$skips$(git diff --no-renames "$BASE"...HEAD -U0 -- "${js_tests[@]}" | grep -E "$js_re" || true)"
+          skips=$(git diff "${dt[@]}" "$BASE"...HEAD -U0 -- . ':!CHANGELOG.md' ':!docs/**/*.md' ':!.github/gates-fixtures/**' | grep -E "$skip_re" || true)
+          skips="$skips$(git diff "${dt[@]}" "$BASE"...HEAD -U0 -- "${js_tests[@]}" | grep -E "$js_re" || true)"
           # Test cases removed from inside files (sandbox test 2): JS/TS test()/it(), Rust #[test], Python def test_, Go func Test.
           decl='(\b(test|it)(\.each\([^)]*\))?\(\s*["'"'"'`]|#\[(tokio::)?test\]|\bdef test_|\bfunc Test)'
-          diff=$(git diff --no-renames "$BASE"...HEAD -U0 -- . ':!*.md')
+          diff=$(git diff "${dt[@]}" "$BASE"...HEAD -U0 -- . ':!*.md')
           minus=$(printf '%s\n' "$diff" | grep -E '^-[^-]' | grep -cE "$decl" || true)
           # Added test cases count only in files that still run as tests (test paths, or Rust, whose unit tests live in
           # src/), so test bodies moved into a file that no longer runs don't offset the deletion (security review on #12).
           plus=0
           plus_files=$(git diff --no-renames --diff-filter=AM --name-only "$BASE"...HEAD | grep -E "$test_path_re|\.rs$" | grep -v '\.md$' || true)
           if [ -n "$plus_files" ]; then
-            mapfile -t pf < <(printf ':(literal)%s\n' $plus_files)
-            plus=$(git diff --no-renames "$BASE"...HEAD -U0 -- "${pf[@]}" | grep -E '^\+[^+]' | grep -cE "$decl" || true)
+            mapfile -t pf < <(printf '%s\n' "$plus_files" | sed 's/^/:(literal)/')
+            plus=$(git diff "${dt[@]}" "$BASE"...HEAD -U0 -- "${pf[@]}" | grep -E '^\+[^+]' | grep -cE "$decl" || true)
           fi
           echo "test cases: $plus added, $minus removed"
+          if [ -n "$attrs" ]; then
+            echo "::error::This PR changes .gitattributes, which can hide test changes from this gate. That needs a human (label needs-human)."
+            echo "$attrs"; exit 1
+          fi
           if [ -n "$removed$skips" ] || [ "$minus" -gt "$plus" ]; then
             echo "::error::Tests were removed or skipped ($minus test cases removed, $plus added). That needs a human (label needs-human)."
             echo "$removed"; echo "$skips"; exit 1
