@@ -1,0 +1,9 @@
+tests/test_x.py
+test_x.py
+e2e/a.ts
+__tests__/a.js
+web/src/foo.test.ts
+pkg/x_test.go
+apps/web/e2e/a.spec.ts
+test/a.js
+apps/api/tests/integration.rs

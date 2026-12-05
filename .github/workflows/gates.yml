@@ -87,8 +87,11 @@ jobs:
           BASE: ${{ github.event.pull_request.base.sha }}
         run: |
           set -euo pipefail
-          # --no-renames: a renamed test file (e.g. foo.test.ts -> foo.test.ts.bak) counts as a deletion, not a rename.
-          removed=$(git diff --no-renames --diff-filter=D --name-only "$BASE"...HEAD | grep -E '(\.test\.|\.spec\.|_test\.|/tests?/|/e2e/)' || true)
+          # Test files by convention: *.test.*, *.spec.*, *_test.*, pytest's test_*.py, and anything under tests/, test/, e2e/
+          # or __tests__/ at any depth, including the repo root (security review on #12).
+          test_path_re='(\.test\.|\.spec\.|_test\.|(^|/)test_[^/]*\.py$|(^|/)(tests?|e2e|__tests__)/)'
+          # --no-renames: a renamed test file (e.g. tests/test_x.py -> tests/x_cases.py) counts as a deletion, not a rename.
+          removed=$(git diff --no-renames --diff-filter=D --name-only "$BASE"...HEAD | grep -E "$test_path_re" || true)
           # Test-framework skips and focus (JS/TS: it/test/describe/context/suite with modifier chains and
           # skip/only/fixme/todo/skipIf, x- and f-prefixed tests, this/ctx skips; Rust ignore attributes incl. cfg_attr;
           # node:test and Deno; any receiver's .skip/.only called with a title, a function or nothing (extended
@@ -97,24 +100,32 @@ jobs:
           # Iterator-style skip calls with a number (Rust, LINQ) and Python's exit call don't match (SoftwareFactory#10,
           # #11, #12). .github/gates-fixtures/ holds lines that must and must not match; the self-test below runs them.
           skip_re='^\+(.*[^A-Za-z0-9_$.])?((it|test|describe|context|suite)(\.(concurrent|describe|parallel|serial|sequential))*\.(skip|only|fixme|todo|fails?)(If|Unless)?\b|x(it|test|describe)\(|f(it|describe)\(|(this|ctx|context|pytest|t)\.skip\(|t\.todo\(|@(unittest\.)?(skip(If|Unless)?|expectedFailure)\b)|^\+.*(\.(skip|only)\(\s*(["'"'"'`]|\)|async\b|function\b|\(\))|\bpytest\.mark\.(skip|skipif|xfail)\b|\bpytest\.(xfail|importorskip)\(|\bDeno\.test\.(only|ignore)\b|#\[ignore\b|#\[cfg_attr\(.*\bignore\)\]|\bself\.skipTest\(|\bSkipTest\b|[A-Za-z0-9_)]\.Skip(Now)?\(\)|[A-Za-z0-9_)]\.Skipf?\(["`])'
-          # In JS/TS test files, any .skip/.only/.fixme call counts unless its first argument is a number, so conditional
+          # In JS/TS test files, any .skip/.only/.fixme call counts unless its only argument is a number, so conditional
           # and identifier-first forms on extended tests or testInfo (authTest.skip(true, …), testInfo.skip(cond)) are
           # caught. Outside test files, iterator and query skips (rows.skip(n)) stay allowed (security review on #12).
-          js_re='^\+.*\.(skip|only|fixme)\(\s*([^0-9[:space:]]|$)'
+          js_re='^\+.*\.(skip|only|fixme)\(\s*([^0-9[:space:]]|$|[0-9]+\s*[^0-9[:space:])])'
           js_tests=(':(glob)**/*.test.[cm][jt]s' ':(glob)**/*.test.[jt]s' ':(glob)**/*.test.[jt]sx' ':(glob)**/*.spec.[cm][jt]s' ':(glob)**/*.spec.[jt]s' ':(glob)**/*.spec.[jt]sx' ':(glob)**/e2e/**' ':(glob)**/__tests__/**')
-          if [ -f .github/gates-fixtures/skips-match.txt ]; then
-            miss=$(grep -vE "$skip_re" .github/gates-fixtures/skips-match.txt || true)
-            false_hit=$(grep -E "$skip_re" .github/gates-fixtures/skips-no-match.txt || true)
+          for d in test tests; do for e in js jsx ts tsx mjs cjs mts cts; do js_tests+=(":(glob)**/$d/**/*.$e"); done; done
+          fx=.github/gates-fixtures
+          check_fixtures() { # $1 = fixture name, $2 = pattern
+            local miss false_hit
+            miss=$(grep -vE "$2" "$fx/$1-match.txt" || true)
+            false_hit=$(grep -E "$2" "$fx/$1-no-match.txt" || true)
             if [ -n "$miss$false_hit" ]; then
-              echo "::error::The skip pattern failed its fixtures."; echo "missed: $miss"; echo "false hits: $false_hit"; exit 1
+              echo "::error::The $1 pattern failed its fixtures."; echo "missed: $miss"; echo "false hits: $false_hit"; exit 1
             fi
-            miss=$(grep -vE "$js_re" .github/gates-fixtures/js-tests-match.txt || true)
-            false_hit=$(grep -E "$js_re" .github/gates-fixtures/js-tests-no-match.txt || true)
-            if [ -n "$miss$false_hit" ]; then
-              echo "::error::The JS/TS test-file skip pattern failed its fixtures."; echo "missed: $miss"; echo "false hits: $false_hit"; exit 1
-            fi
+          }
+          if [ -d "$fx" ]; then
+            for f in skips js-tests test-paths; do
+              for k in match no-match; do
+                [ -s "$fx/$f-$k.txt" ] || { echo "::error::Fixture $fx/$f-$k.txt is missing or empty."; exit 1; }
+              done
+            done
+            check_fixtures skips "$skip_re"
+            check_fixtures js-tests "$js_re"
+            check_fixtures test-paths "$test_path_re"
           else
-            echo "::notice::Skip-pattern self-test not run here: its fixtures live in the factory repo, whose CI tests this same pattern."
+            echo "::notice::Skip-pattern self-test not run here: its fixtures live in the factory repo, whose CI tests these same patterns."
           fi
           # Not scanned: the changelog, Markdown under docs/ and the fixtures, which quote the patterns without skipping anything.
           # Other Markdown is scanned, since doctests can run from it.
@@ -124,7 +135,14 @@ jobs:
           decl='(\b(test|it)(\.each\([^)]*\))?\(\s*["'"'"'`]|#\[(tokio::)?test\]|\bdef test_|\bfunc Test)'
           diff=$(git diff --no-renames "$BASE"...HEAD -U0 -- . ':!*.md')
           minus=$(printf '%s\n' "$diff" | grep -E '^-[^-]' | grep -cE "$decl" || true)
-          plus=$(printf '%s\n' "$diff" | grep -E '^\+[^+]' | grep -cE "$decl" || true)
+          # Added test cases count only in files that still run as tests (test paths, or Rust, whose unit tests live in
+          # src/), so test bodies moved into a file that no longer runs don't offset the deletion (security review on #12).
+          plus=0
+          plus_files=$(git diff --no-renames --diff-filter=AM --name-only "$BASE"...HEAD | grep -E "$test_path_re|\.rs$" | grep -v '\.md$' || true)
+          if [ -n "$plus_files" ]; then
+            mapfile -t pf < <(printf ':(literal)%s\n' $plus_files)
+            plus=$(git diff --no-renames "$BASE"...HEAD -U0 -- "${pf[@]}" | grep -E '^\+[^+]' | grep -cE "$decl" || true)
+          fi
           echo "test cases: $plus added, $minus removed"
           if [ -n "$removed$skips" ] || [ "$minus" -gt "$plus" ]; then
             echo "::error::Tests were removed or skipped ($minus test cases removed, $plus added). That needs a human (label needs-human)."
