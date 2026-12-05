@@ -387,7 +387,7 @@ jobs:
           }
           # Gated paths come from factory.json on the BASE branch, so a PR can't loosen its own gate.
           gated=$(gh api "repos/$GITHUB_REPOSITORY/contents/factory.json?ref=$base" --jq .content 2>/dev/null | base64 -d 2>/dev/null | jq -r '.gatedPaths[]?' 2>/dev/null || true)
-          [ -n "$gated" ] || gated=$(printf '%s\n' infra/ .github/ CODEOWNERS AGENTS.md CLAUDE.md .claude/ agents/ factory.json)
+          [ -n "$gated" ] || gated=$(printf '%s\n' infra/ .github/ CODEOWNERS AGENTS.md CLAUDE.md .claude/ agents/ factory.json .gitattributes)
           hits=""
           while IFS= read -r f; do
             while IFS= read -r p; do
