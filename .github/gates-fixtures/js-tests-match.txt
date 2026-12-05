@@ -11,3 +11,5 @@
 +  beforeEach(({}, testInfo) => testInfo.skip(!!process.env.CI))
 +  beforeEach((c) => c.skip(isCI))
 +    test.info().skip(isCI)
++    pt.skip(reason="x")
++    pytest.skip(msg)

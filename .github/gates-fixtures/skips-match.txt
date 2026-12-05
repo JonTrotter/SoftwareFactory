@@ -60,3 +60,8 @@
 +  it.only(`x`, function () {})
 +  test.fail("x", async () => {})
 +  it.fails("x", () => {})
++@mark.skip(reason="flaky")
++pytestmark = mark.skip(reason="x")
++@pt.mark.skip(reason="x")
++@mark.skipif(sys.platform == "win32", reason="x")
++@mark.xfail

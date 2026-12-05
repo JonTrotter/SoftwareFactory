@@ -24,3 +24,5 @@
 +    let a = rows.iter().skip(count);
 +    const page = query.skip(offset).limit(20);
 +    stream.skip(n);
++    bookmark.skip_count = 0
++    benchmark.skip_slow = True
