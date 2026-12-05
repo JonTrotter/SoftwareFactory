@@ -1,0 +1,6 @@
++	t.Skip(reason)
++	t.Skip(skipMsg)
++	t.Skipf(format, name)
++	b.Skip(errNotReady.Error())
++	t.SkipNow()
++	s.T().Skip("x")

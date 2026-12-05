@@ -1,0 +1,6 @@
+tests/helpers.py
+tests/data/x.txt
+tests/conftest_data.json
+e2e/helpers.ts
+src/contest.py
+test/fixtures/a.json
