@@ -1,0 +1,28 @@
++    let args: Vec<String> = std::env::args().skip(1).collect();
++    let rest = iter.skip(2);
++    sys.exit(1)
++    exit(0)
++  it("works", () => {})
++  test("works", async () => {})
++  describe("group", () => {})
++    let a = rows.iter().skip(n).take(10);
++    var page = items.Skip(10).Take(5);
++    fixit(x)
++    np.polyfit(x, y, 1)
++    model.fit(x, y)
++    const skipped = state.skipped;
++    def skip_header(lines):
++    // We skip(…) nothing here.
++  # ignore this comment
++#[test]
++    #[tokio::test]
++    expect(screen.getByText("Skip to main content")).toBeVisible()
++    const t = rows.at(0);
++    Deno.test("x", () => {})
++    pytest.raises(ValueError)
++import pytest
++    let a = rows.iter().skip(count);
++    const page = query.skip(offset).limit(20);
++    stream.skip(n);
++    bookmark.skip_count = 0
++    benchmark.skip_slow = True

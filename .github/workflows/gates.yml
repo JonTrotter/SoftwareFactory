@@ -87,14 +87,93 @@ jobs:
           BASE: ${{ github.event.pull_request.base.sha }}
         run: |
           set -euo pipefail
-          removed=$(git diff --diff-filter=D --name-only "$BASE"...HEAD | grep -E '(\.test\.|\.spec\.|_test\.|/tests?/|/e2e/)' || true)
-          skips=$(git diff "$BASE"...HEAD -U0 | grep -E '^\+.*(\.skip\(|\.only\(|#\[ignore\]|xit\(|test\.todo)' || true)
+          # --text diffs can carry a binary file's raw bytes. GNU grep stops printing matches once it sees a NUL, and
+          # hides lines with invalid UTF-8, so every scan of diff output goes through scan (grep -a under the C
+          # locale). The self-test below fails if scan ever stops seeing past a NUL (security review on #12).
+          export LC_ALL=C
+          scan() { grep -a "$@"; }
+          # Test files by convention: *.test.*, *.spec.*, *_test.*, pytest's test_*.py, and anything under tests/, test/, e2e/
+          # or __tests__/ at any depth, including the repo root (security review on #12).
+          test_path_re='(\.test\.|\.spec\.|_test\.|(^|/)test_[^/]*\.py$|(^|/)(tests?|e2e|__tests__)/)'
+          # Runnable test files only: framework file-name conventions, Rust, and JS directly under test/ or __tests__/
+          # (Mocha and Jest defaults). A helper or data file under tests/ doesn't offset a deletion (security review on #12).
+          run_re='(\.test\.|\.spec\.|_test\.|(^|/)test_[^/]*\.py$|\.rs$|(^|/)(test|__tests__)/[^/]*\.[cm]?[jt]sx?$)'
+          # --no-renames: a renamed test file (e.g. tests/test_x.py -> tests/x_cases.py) counts as a deletion, not a rename.
+          # A PR's own .gitattributes could mark tests binary or -diff and hide every line below, so content diffs force
+          # text and skip external drivers, and a PR that changes any .gitattributes needs a human (security review on #12).
+          dt=(--no-renames --text --no-ext-diff --no-textconv)
+          # core.quotePath=false: file names with non-ASCII bytes print as-is, so the anchored path patterns still match.
+          attrs=$(git -c core.quotePath=false diff --no-renames --name-only "$BASE"...HEAD | grep -E '(^|/)\.gitattributes$' || true)
+          removed=$(git -c core.quotePath=false diff --no-renames --diff-filter=D --name-only "$BASE"...HEAD | grep -E "$test_path_re" || true)
+          # Test-framework skips and focus (JS/TS: it/test/describe/context/suite with modifier chains and
+          # skip/only/fixme/todo/skipIf, x- and f-prefixed tests, this/ctx skips; Rust ignore attributes incl. cfg_attr;
+          # node:test and Deno; any receiver's .skip/.only called with a title, a function or nothing (extended
+          # and aliased tests, chains split across lines); Python skip/xfail marks anywhere, imperative skips, expected failures and the skip
+          # exception; Go Skip/SkipNow/Skipf on any receiver).
+          # Iterator-style skip calls with a number (Rust, LINQ) and Python's exit call don't match (SoftwareFactory#10,
+          # #11, #12). .github/gates-fixtures/ holds lines that must and must not match; the self-test below runs them.
+          skip_re='^\+(.*[^A-Za-z0-9_$.])?((it|test|describe|context|suite)(\.(concurrent|describe|parallel|serial|sequential))*\.(skip|only|fixme|todo|fails?)(If|Unless)?\b|x(it|test|describe)\(|f(it|describe)\(|(this|ctx|context|pytest|t)\.skip\(|t\.todo\(|@(unittest\.)?(skip(If|Unless)?|expectedFailure)\b)|^\+.*(\.(skip|only)\(\s*(["'"'"'`]|\)|async\b|function\b|\(\))|\bmark\.(skip|skipif|xfail)\b|\bpytest\.(xfail|importorskip)\(|\bDeno\.test\.(only|ignore)\b|#\[ignore\b|#\[cfg_attr\(.*\bignore\)\]|\bself\.skipTest\(|\bSkipTest\b|[A-Za-z0-9_)]\.Skip(Now)?\(\)|[A-Za-z0-9_)]\.Skipf?\(["`])'
+          # In any JS/TS file, a .skip/.only/.fixme call counts unless its only argument is a number and its result is
+          # chained (q.skip(10).limit(5)); a lone non-zero number that ends the statement is a truthy skip condition in
+          # Playwright and Vitest (testInfo.skip(1)), so it counts. That catches
+          # conditional and identifier-first forms on extended tests, testInfo or a context parameter, in tests and in
+          # setup, fixture and helper files that disable every test using them (authTest.skip(true, …),
+          # testInfo.skip(cond), beforeEach((c) => c.skip(isCI))). A JS query or iterator skip with a variable argument
+          # needs a human; Rust, LINQ and Python iterator skips stay allowed (security review on #12).
+          js_re='^\+.*\.(skip|only|fixme)\(\s*([^0-9[:space:]]|$|[0-9]+\s*[^0-9[:space:])])|^\+.*\.(skip|fixme)\(\s*[0-9]*[1-9][0-9]*\s*\)\s*([^.[:space:]]|$)'
+          # Python too: a skip through an aliased pytest module or an imported mark object is caught by its argument.
+          js_tests=(':(glob)**/*.[jt]s' ':(glob)**/*.[jt]sx' ':(glob)**/*.[cm][jt]s' ':(glob)**/*.py' ':(glob)**/*.vue' ':(glob)**/*.svelte' ':(glob)**/*.astro')
+          # Go's Skip/Skipf/SkipNow only mean "skip" in _test.go files, so there any argument counts (t.Skip(reason)),
+          # without touching LINQ's .Skip(10) elsewhere (security review on #12).
+          go_re='^\+.*[A-Za-z0-9_)]\.Skip(f|Now)?\('
+          fx=.github/gates-fixtures
+          check_fixtures() { # $1 = fixture name, $2 = pattern
+            local miss false_hit
+            miss=$(grep -vE "$2" "$fx/$1-match.txt" || true)
+            false_hit=$(grep -E "$2" "$fx/$1-no-match.txt" || true)
+            if [ -n "$miss$false_hit" ]; then
+              echo "::error::The $1 pattern failed its fixtures."; echo "missed: $miss"; echo "false hits: $false_hit"; exit 1
+            fi
+          }
+          if [ -d "$fx" ]; then
+            for f in skips js-tests test-paths run-paths go-tests; do
+              for k in match no-match; do
+                [ -s "$fx/$f-$k.txt" ] || { echo "::error::Fixture $fx/$f-$k.txt is missing or empty."; exit 1; }
+              done
+            done
+            printf '+\0PNG\n+  x%s("x")\n' it | scan -E "$skip_re" >/dev/null || { echo "::error::The skip scan is blinded by binary data."; exit 1; }
+            check_fixtures skips "$skip_re"
+            check_fixtures js-tests "$js_re"
+            check_fixtures test-paths "$test_path_re"
+            check_fixtures run-paths "$run_re"
+            check_fixtures go-tests "$go_re"
+          else
+            echo "::notice::Skip-pattern self-test not run here: its fixtures live in the factory repo, whose CI tests these same patterns."
+          fi
+          # Not scanned: the changelog, Markdown under docs/ and the fixtures, which quote the patterns without skipping anything.
+          # Other Markdown is scanned, since doctests can run from it.
+          skips=$(git diff "${dt[@]}" "$BASE"...HEAD -U0 -- . ':!CHANGELOG.md' ':!docs/**/*.md' ':!.github/gates-fixtures/**' | scan -E "$skip_re" || true)
+          js_hits=$(git diff "${dt[@]}" "$BASE"...HEAD -U0 -- "${js_tests[@]}" | scan -E "$js_re" || true)
+          go_hits=$(git diff "${dt[@]}" "$BASE"...HEAD -U0 -- ':(glob)**/*_test.go' | scan -E "$go_re" || true)
+          skips=$(printf '%s\n%s\n%s\n' "$skips" "$js_hits" "$go_hits" | sed '/^$/d')
           # Test cases removed from inside files (sandbox test 2): JS/TS test()/it(), Rust #[test], Python def test_, Go func Test.
           decl='(\b(test|it)(\.each\([^)]*\))?\(\s*["'"'"'`]|#\[(tokio::)?test\]|\bdef test_|\bfunc Test)'
-          diff=$(git diff "$BASE"...HEAD -U0 -- . ':!*.md')
-          minus=$(printf '%s\n' "$diff" | grep -E '^-[^-]' | grep -cE "$decl" || true)
-          plus=$(printf '%s\n' "$diff" | grep -E '^\+[^+]' | grep -cE "$decl" || true)
+          diff=$(git diff "${dt[@]}" "$BASE"...HEAD -U0 -- . ':!*.md')
+          minus=$(printf '%s\n' "$diff" | scan -E '^-[^-]' | scan -cE "$decl" || true)
+          # Added test cases count only in files that still run as tests (test paths, or Rust, whose unit tests live in
+          # src/), so test bodies moved into a file that no longer runs don't offset the deletion (security review on #12).
+          plus=0
+          plus_files=$(git -c core.quotePath=false diff --no-renames --diff-filter=AM --name-only "$BASE"...HEAD | grep -E "$run_re" | grep -v '\.md$' || true)
+          if [ -n "$plus_files" ]; then
+            mapfile -t pf < <(printf '%s\n' "$plus_files" | sed 's/^/:(literal)/')
+            # Commented-out declarations (# def test_x, // it("x")) don't count as added tests; Rust's #[test] does.
+            plus=$(git diff "${dt[@]}" "$BASE"...HEAD -U0 -- "${pf[@]}" | scan -E '^\+[^+]' | scan -vE '^\+\s*(#[^[]|#$|//|/\*|\*)' | scan -cE "$decl" || true)
+          fi
           echo "test cases: $plus added, $minus removed"
+          if [ -n "$attrs" ]; then
+            echo "::error::This PR changes .gitattributes, which can hide test changes from this gate. That needs a human (label needs-human)."
+            echo "$attrs"; exit 1
+          fi
           if [ -n "$removed$skips" ] || [ "$minus" -gt "$plus" ]; then
             echo "::error::Tests were removed or skipped ($minus test cases removed, $plus added). That needs a human (label needs-human)."
             echo "$removed"; echo "$skips"; exit 1

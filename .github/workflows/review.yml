@@ -137,7 +137,7 @@ jobs:
           plugins: factory-sdd@software-factory
           claude_args: >-
             --model opus
-            --max-turns 40
+            --max-turns 60
             --allowedTools "Read,Grep,Glob,Bash(git diff:*),Bash(git log:*),Bash(gh api graphql:*),Bash(gh pr view:*),Bash(gh pr diff:*),mcp__github_inline_comment__create_inline_comment"
           prompt: |
             Use the factory-sdd `security-reviewer` agent's instructions on PR #${{ github.event.pull_request.number }}
@@ -185,7 +185,7 @@ jobs:
           plugins: factory-sdd@software-factory
           claude_args: >-
             --model sonnet
-            --max-turns 40
+            --max-turns 60
             --allowedTools "Read,Grep,Glob,Bash(git diff:*),Bash(git log:*),Bash(gh api graphql:*),Bash(gh pr view:*),Bash(gh pr diff:*),mcp__github_inline_comment__create_inline_comment"
           prompt: |
             Use the factory-sdd `reviewer` agent's instructions on PR #${{ github.event.pull_request.number }}
@@ -387,7 +387,7 @@ jobs:
           }
           # Gated paths come from factory.json on the BASE branch, so a PR can't loosen its own gate.
           gated=$(gh api "repos/$GITHUB_REPOSITORY/contents/factory.json?ref=$base" --jq .content 2>/dev/null | base64 -d 2>/dev/null | jq -r '.gatedPaths[]?' 2>/dev/null || true)
-          [ -n "$gated" ] || gated=$(printf '%s\n' infra/ .github/ CODEOWNERS AGENTS.md CLAUDE.md .claude/ agents/ factory.json)
+          [ -n "$gated" ] || gated=$(printf '%s\n' infra/ .github/ CODEOWNERS AGENTS.md CLAUDE.md .claude/ agents/ factory.json .gitattributes)
           hits=""
           while IFS= read -r f; do
             while IFS= read -r p; do
