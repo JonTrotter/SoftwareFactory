@@ -49,8 +49,13 @@ jobs:
       max-rounds: {% endraw %}{{ review_max_rounds }}{% raw %}
     secrets: inherit
 
+  # Also runs right after a build: a build PR that opens conflicting gets no pull_request runs at all, so nothing
+  # else would resolve it until main moves again (SoftwareFactory#14). !cancelled() lets it run when build is skipped.
   conflicts:
-    if: github.event_name == 'push' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    needs: build
+    if: >-
+      !cancelled() && (github.event_name == 'push' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+      || (github.event_name == 'issues' && github.event.label.name == 'factory:build'))
     uses: JonTrotter/SoftwareFactory/.github/workflows/resolve-conflicts.yml@{% endraw %}{{ factory_version }}{% raw %}
     with:
       factory-ref: {% endraw %}{{ factory_version }}{% raw %}

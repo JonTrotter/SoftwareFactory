@@ -8,7 +8,9 @@
 #   - After max-rounds attempts on one PR, it hands off the same way.
 # Merges, never rebases, so nobody's branch is force-pushed.
 #
-# A project calls this on `push` to its default branch, on a schedule as a backstop, and on workflow_dispatch.
+# A project calls this on `push` to its default branch, right after each build (a build PR that opens conflicting
+# gets no pull_request runs at all, SoftwareFactory#14), on a schedule as a backstop, and on workflow_dispatch.
+# PRs whose current head commit was already handed to a human are left out of the sweep, so it never loops on them.
 name: factory-resolve-conflicts
 
 on:
@@ -65,17 +67,34 @@ jobs:
         name: Find open same-repo PRs that conflict with their base
         env:
           GH_TOKEN: ${{ steps.app.outputs.token }}
+          BOT: ${{ steps.app.outputs.app-slug }}[bot]
         run: |
           set -euo pipefail
           owner=${GITHUB_REPOSITORY%/*}; repo=${GITHUB_REPOSITORY#*/}
-          q='query($o:String!,$r:String!){repository(owner:$o,name:$r){pullRequests(states:OPEN,first:50){nodes{number isDraft mergeable headRepositoryOwner{login} labels(first:20){nodes{name}}}}}}'
+          q='query($o:String!,$r:String!){repository(owner:$o,name:$r){pullRequests(states:OPEN,first:50){nodes{number isDraft mergeable headRefOid headRepositoryOwner{login} labels(first:20){nodes{name}}}}}}'
           # GitHub computes mergeability lazily after a push, so UNKNOWN means "ask again shortly".
           for i in $(seq 1 12); do
             nodes=$(gh api graphql -f query="$q" -f o="$owner" -f r="$repo" --jq '.data.repository.pullRequests.nodes')
             jq -e --arg o "$owner" 'any(.[]; .headRepositoryOwner.login == $o and (.isDraft | not) and .mergeable == "UNKNOWN")' <<<"$nodes" >/dev/null || break
             sleep 10
           done
-          prs=$(jq -c --arg o "$owner" '[.[] | select(.headRepositoryOwner.login == $o and (.isDraft | not) and .mergeable == "CONFLICTING") | .number]' <<<"$nodes")
+          candidates=$(jq -r --arg o "$owner" '.[] | select(.headRepositoryOwner.login == $o and (.isDraft | not) and .mergeable == "CONFLICTING") | "\(.number) \(.headRefOid) \(any(.labels.nodes[]; .name == "factory:conflict"))"' <<<"$nodes")
+          # Leave out PRs whose head commit was already handed to a human (the round limit, gated paths or workflow
+          # files), so the sweep doesn't start a runner for them on every push. The resolve job checks again.
+          # A handoff counts only while the PR still has factory:conflict, which every real handoff adds, so a marker
+          # alone (even one the agent was talked into posting) can't park a PR (security review on #17).
+          prs='[]'
+          while read -r n sha labeled; do
+            [ -n "$n" ] || continue
+            if [ "$labeled" != true ]; then prs=$(jq -c --argjson n "$n" '. + [$n]' <<<"$prs"); continue; fi
+            # Only the builder App's own markers count, so a commenter can't forge a handoff (security review on #17).
+            handoffs=$(gh api "repos/$GITHUB_REPOSITORY/issues/$n/comments" --paginate --jq '.[] | select(.user.login == env.BOT and (.body | startswith("<!-- factory-resolve-conflicts handoff"))) | .body | split("\n")[0]' </dev/null)
+            if printf '%s\n' "$handoffs" | grep -F -- "sha=$sha " >/dev/null; then
+              echo "#$n: head $sha was already handed to a human; skipping."
+              continue
+            fi
+            prs=$(jq -c --argjson n "$n" '. + [$n]' <<<"$prs")
+          done <<<"$candidates"
           # A human (or the builder) resolved the conflict: lift the conflict handoff so the PR can finish normally.
           for n in $(jq -r '.[] | select(.mergeable == "MERGEABLE" and any(.labels.nodes[]; .name == "factory:conflict")) | .number' <<<"$nodes"); do
             gh pr edit "$n" --repo "$GITHUB_REPOSITORY" --remove-label factory:conflict && echo "cleared factory:conflict on #$n"
@@ -122,21 +141,25 @@ jobs:
           GH_TOKEN: ${{ steps.app.outputs.token }}
           PR: ${{ matrix.pr }}
           MAX: ${{ inputs.max-rounds }}
+          BOT: ${{ steps.app.outputs.app-slug }}[bot]
         run: |
           set -euo pipefail
           info=$(gh pr view "$PR" --repo "$GITHUB_REPOSITORY" --json headRefName,baseRefName,headRefOid,labels)
           echo "head=$(jq -r .headRefName <<<"$info")" >> "$GITHUB_OUTPUT"
           echo "base=$(jq -r .baseRefName <<<"$info")" >> "$GITHUB_OUTPUT"
           sha=$(jq -r .headRefOid <<<"$info")
+          # Only the builder App's own round and handoff markers count. Anyone else's could force an early handoff
+          # or stop resolution for the PR (security review on #17).
           comments=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" --paginate \
-            --jq '[.[] | select(.body | startswith("<!-- factory-resolve-conflicts")) | .body]' | jq -s 'add // []')
+            --jq '[.[] | select(.user.login == env.BOT and (.body | startswith("<!-- factory-resolve-conflicts"))) | .body]' | jq -s 'add // []')
           # Only attempts count as rounds. Handoffs don't.
           rounds=$(jq '[.[] | select(startswith("<!-- factory-resolve-conflicts round="))] | length' <<<"$comments")
           echo "rounds=$rounds" >> "$GITHUB_OUTPUT"
           go=true
           # Once this commit has been handed to a human, stay quiet. Otherwise every push and every 3-hourly sweep
           # repeats the handoff (factory-sandbox#19). A new push to the branch makes the PR eligible again.
-          if jq -e --arg s "$sha" 'any(.[]; startswith("<!-- factory-resolve-conflicts handoff") and contains("sha=" + $s))' <<<"$comments" >/dev/null; then
+          labeled=$(jq -r 'any(.labels[]; .name == "factory:conflict")' <<<"$info")
+          if [ "$labeled" = true ] && jq -e --arg s "$sha" 'any(.[]; startswith("<!-- factory-resolve-conflicts handoff sha=" + $s + " "))' <<<"$comments" >/dev/null; then
             echo "This commit was already handed to a human; skipping."; go=false
           elif [ "$rounds" -ge "$MAX" ]; then
             gh label create factory:conflict --repo "$GITHUB_REPOSITORY" --color D93F0B --description "Merge conflict handed to a human; cleared automatically once the PR merges cleanly" 2>/dev/null || true

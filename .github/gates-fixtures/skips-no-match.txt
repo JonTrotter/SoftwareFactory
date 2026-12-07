@@ -26,3 +26,4 @@
 +    stream.skip(n);
 +    bookmark.skip_count = 0
 +    benchmark.skip_slow = True
++    fn exit(&self, span: &Id) {}

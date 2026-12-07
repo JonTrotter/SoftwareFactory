@@ -3,7 +3,7 @@
 #
 # Untrusted input never reaches the prompt: only a change ID matching ^CHG-[0-9]+$, taken from
 # the issue title through an env var, and only if that change folder exists on the default branch
-# (i.e. its proposal was already reviewed and merged).
+# (i.e. its proposal was already reviewed and merged), and the default branch's name, checked against an allow-list.
 name: factory-build
 
 on:
@@ -54,8 +54,14 @@ jobs:
         name: Resolve the approved change folder
         env:
           TITLE: ${{ github.event.issue.title }}
+          DEFAULT: ${{ github.event.repository.default_branch }}
         run: |
           set -euo pipefail
+          # The branch name goes into the prompt, so allow only ordinary branch-name characters.
+          # Match the whole string, not line by line as grep would, and start with a letter or digit so the name
+          # can't read as a git option (security review on #17).
+          [[ "$DEFAULT" =~ ^[A-Za-z0-9][A-Za-z0-9._/-]{0,99}$ ]] || { echo "::error::Unexpected default branch name"; exit 1; }
+          echo "base=$DEFAULT" >> "$GITHUB_OUTPUT"
           id=$(printf '%s' "$TITLE" | grep -oE '^CHG-[0-9]+' || true)
           [ -n "$id" ] || { echo "::error::Issue title must start with CHG-<n>"; exit 1; }
           dir=$(ls -d changes/"$id"-*/ 2>/dev/null | head -1 || true)
@@ -126,6 +132,19 @@ jobs:
             background tasks, and never end your turn while something is still running or "will finish later".
             For slow steps such as `docker compose up`, use a blocking wait (for example `curl --retry`). Push the
             branch after your first passing commit and after each later one, and open the PR before you stop.
+
+            Right before you open the PR, bring the branch up to date with the default branch, because GitHub runs
+            no checks on a PR that opens with merge conflicts (SoftwareFactory#14). Run
+            `git fetch origin ${{ steps.change.outputs.base }}`. If `git diff --name-only HEAD...origin/${{ steps.change.outputs.base }} -- .github/workflows/`
+            lists anything, skip the merge: the builder App can't push workflow files, and the conflict sweep that
+            runs after this build hands it to a human. Otherwise run `git merge --no-edit origin/${{ steps.change.outputs.base }}`.
+            If it conflicts, first list the conflicted files with `git diff --name-only --diff-filter=U`. If any of
+            them is under a path in `factory.json`'s `gatedPaths`, run `git merge --abort` and don't resolve it
+            yourself, not even through Bash. Otherwise resolve every conflict so that both sides' intent survives. The default branch's side
+            is work that has already merged, and your side is this change. Never drop a test from either side.
+            Run the tests again, then `git add` the files, `git commit --no-edit`, and push. Don't rebase, and
+            don't force-push. If a conflict is in a path you can't edit, or needs a product decision, run
+            `git merge --abort`, open the PR anyway, and say so in its body; the conflict sweep takes it from there.
       # A run can end "successfully" without a PR, for example when the builder stopped to explain a blocker
       # (human-help-desk#12 ran 32 turns and pushed nothing). Never let that pass silently: post the builder's
       # final message on the issue, and fail the job.
