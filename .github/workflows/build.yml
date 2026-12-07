@@ -58,8 +58,9 @@ jobs:
         run: |
           set -euo pipefail
           # The branch name goes into the prompt, so allow only ordinary branch-name characters.
-          # Match the whole string, not line by line as grep would (security review on #17).
-          [[ "$DEFAULT" =~ ^[A-Za-z0-9._/-]{1,100}$ ]] || { echo "::error::Unexpected default branch name"; exit 1; }
+          # Match the whole string, not line by line as grep would, and start with a letter or digit so the name
+          # can't read as a git option (security review on #17).
+          [[ "$DEFAULT" =~ ^[A-Za-z0-9][A-Za-z0-9._/-]{0,99}$ ]] || { echo "::error::Unexpected default branch name"; exit 1; }
           echo "base=$DEFAULT" >> "$GITHUB_OUTPUT"
           id=$(printf '%s' "$TITLE" | grep -oE '^CHG-[0-9]+' || true)
           [ -n "$id" ] || { echo "::error::Issue title must start with CHG-<n>"; exit 1; }
@@ -137,7 +138,9 @@ jobs:
             `git fetch origin ${{ steps.change.outputs.base }}`. If `git diff --name-only HEAD...origin/${{ steps.change.outputs.base }} -- .github/workflows/`
             lists anything, skip the merge: the builder App can't push workflow files, and the conflict sweep that
             runs after this build hands it to a human. Otherwise run `git merge --no-edit origin/${{ steps.change.outputs.base }}`.
-            If it conflicts, resolve every conflict so that both sides' intent survives. The default branch's side
+            If it conflicts, first list the conflicted files with `git diff --name-only --diff-filter=U`. If any of
+            them is under a path in `factory.json`'s `gatedPaths`, run `git merge --abort` and don't resolve it
+            yourself, not even through Bash. Otherwise resolve every conflict so that both sides' intent survives. The default branch's side
             is work that has already merged, and your side is this change. Never drop a test from either side.
             Run the tests again, then `git add` the files, `git commit --no-edit`, and push. Don't rebase, and
             don't force-push. If a conflict is in a path you can't edit, or needs a product decision, run
