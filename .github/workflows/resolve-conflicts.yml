@@ -78,12 +78,15 @@ jobs:
             jq -e --arg o "$owner" 'any(.[]; .headRepositoryOwner.login == $o and (.isDraft | not) and .mergeable == "UNKNOWN")' <<<"$nodes" >/dev/null || break
             sleep 10
           done
-          candidates=$(jq -r --arg o "$owner" '.[] | select(.headRepositoryOwner.login == $o and (.isDraft | not) and .mergeable == "CONFLICTING") | "\(.number) \(.headRefOid)"' <<<"$nodes")
+          candidates=$(jq -r --arg o "$owner" '.[] | select(.headRepositoryOwner.login == $o and (.isDraft | not) and .mergeable == "CONFLICTING") | "\(.number) \(.headRefOid) \(any(.labels.nodes[]; .name == "factory:conflict"))"' <<<"$nodes")
           # Leave out PRs whose head commit was already handed to a human (the round limit, gated paths or workflow
           # files), so the sweep doesn't start a runner for them on every push. The resolve job checks again.
+          # A handoff counts only while the PR still has factory:conflict, which every real handoff adds, so a marker
+          # alone (even one the agent was talked into posting) can't park a PR (security review on #17).
           prs='[]'
-          while read -r n sha; do
+          while read -r n sha labeled; do
             [ -n "$n" ] || continue
+            if [ "$labeled" != true ]; then prs=$(jq -c --argjson n "$n" '. + [$n]' <<<"$prs"); continue; fi
             # Only the builder App's own markers count, so a commenter can't forge a handoff (security review on #17).
             handoffs=$(gh api "repos/$GITHUB_REPOSITORY/issues/$n/comments" --paginate --jq '.[] | select(.user.login == env.BOT and (.body | startswith("<!-- factory-resolve-conflicts handoff"))) | .body | split("\n")[0]' </dev/null)
             if printf '%s\n' "$handoffs" | grep -F -- "sha=$sha " >/dev/null; then
@@ -155,7 +158,8 @@ jobs:
           go=true
           # Once this commit has been handed to a human, stay quiet. Otherwise every push and every 3-hourly sweep
           # repeats the handoff (factory-sandbox#19). A new push to the branch makes the PR eligible again.
-          if jq -e --arg s "$sha" 'any(.[]; startswith("<!-- factory-resolve-conflicts handoff") and contains("sha=" + $s))' <<<"$comments" >/dev/null; then
+          labeled=$(jq -r 'any(.labels[]; .name == "factory:conflict")' <<<"$info")
+          if [ "$labeled" = true ] && jq -e --arg s "$sha" 'any(.[]; startswith("<!-- factory-resolve-conflicts handoff sha=" + $s + " "))' <<<"$comments" >/dev/null; then
             echo "This commit was already handed to a human; skipping."; go=false
           elif [ "$rounds" -ge "$MAX" ]; then
             gh label create factory:conflict --repo "$GITHUB_REPOSITORY" --color D93F0B --description "Merge conflict handed to a human; cleared automatically once the PR merges cleanly" 2>/dev/null || true
