@@ -58,7 +58,8 @@ jobs:
         run: |
           set -euo pipefail
           # The branch name goes into the prompt, so allow only ordinary branch-name characters.
-          printf '%s' "$DEFAULT" | grep -qE '^[A-Za-z0-9._/-]{1,100}$' || { echo "::error::Unexpected default branch name"; exit 1; }
+          # Match the whole string, not line by line as grep would (security review on #17).
+          [[ "$DEFAULT" =~ ^[A-Za-z0-9._/-]{1,100}$ ]] || { echo "::error::Unexpected default branch name"; exit 1; }
           echo "base=$DEFAULT" >> "$GITHUB_OUTPUT"
           id=$(printf '%s' "$TITLE" | grep -oE '^CHG-[0-9]+' || true)
           [ -n "$id" ] || { echo "::error::Issue title must start with CHG-<n>"; exit 1; }

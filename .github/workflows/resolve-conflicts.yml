@@ -67,6 +67,7 @@ jobs:
         name: Find open same-repo PRs that conflict with their base
         env:
           GH_TOKEN: ${{ steps.app.outputs.token }}
+          BOT: ${{ steps.app.outputs.app-slug }}[bot]
         run: |
           set -euo pipefail
           owner=${GITHUB_REPOSITORY%/*}; repo=${GITHUB_REPOSITORY#*/}
@@ -83,7 +84,8 @@ jobs:
           prs='[]'
           while read -r n sha; do
             [ -n "$n" ] || continue
-            handoffs=$(gh api "repos/$GITHUB_REPOSITORY/issues/$n/comments" --paginate --jq '.[] | select(.body | startswith("<!-- factory-resolve-conflicts handoff")) | .body | split("\n")[0]' </dev/null)
+            # Only the builder App's own markers count, so a commenter can't forge a handoff (security review on #17).
+            handoffs=$(gh api "repos/$GITHUB_REPOSITORY/issues/$n/comments" --paginate --jq '.[] | select(.user.login == env.BOT and (.body | startswith("<!-- factory-resolve-conflicts handoff"))) | .body | split("\n")[0]' </dev/null)
             if printf '%s\n' "$handoffs" | grep -F -- "sha=$sha " >/dev/null; then
               echo "#$n: head $sha was already handed to a human; skipping."
               continue
@@ -136,14 +138,17 @@ jobs:
           GH_TOKEN: ${{ steps.app.outputs.token }}
           PR: ${{ matrix.pr }}
           MAX: ${{ inputs.max-rounds }}
+          BOT: ${{ steps.app.outputs.app-slug }}[bot]
         run: |
           set -euo pipefail
           info=$(gh pr view "$PR" --repo "$GITHUB_REPOSITORY" --json headRefName,baseRefName,headRefOid,labels)
           echo "head=$(jq -r .headRefName <<<"$info")" >> "$GITHUB_OUTPUT"
           echo "base=$(jq -r .baseRefName <<<"$info")" >> "$GITHUB_OUTPUT"
           sha=$(jq -r .headRefOid <<<"$info")
+          # Only the builder App's own round and handoff markers count. Anyone else's could force an early handoff
+          # or stop resolution for the PR (security review on #17).
           comments=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" --paginate \
-            --jq '[.[] | select(.body | startswith("<!-- factory-resolve-conflicts")) | .body]' | jq -s 'add // []')
+            --jq '[.[] | select(.user.login == env.BOT and (.body | startswith("<!-- factory-resolve-conflicts"))) | .body]' | jq -s 'add // []')
           # Only attempts count as rounds. Handoffs don't.
           rounds=$(jq '[.[] | select(startswith("<!-- factory-resolve-conflicts round="))] | length' <<<"$comments")
           echo "rounds=$rounds" >> "$GITHUB_OUTPUT"
