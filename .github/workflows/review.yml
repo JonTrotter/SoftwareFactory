@@ -125,7 +125,7 @@ jobs:
           if [ -n "$why" ]; then echo "Trust boundary:$why"; echo "run=true" >> "$GITHUB_OUTPUT"; else echo "No trust boundary touched."; echo "run=false" >> "$GITHUB_OUTPUT"; fi
       - id: security
         if: steps.trust.outputs.run == 'true'
-        uses: anthropics/claude-code-action@b316733c35db57a22f891345e735bf74e2ed4ac8 # v1.0.291
+        uses: anthropics/claude-code-action@9f8ede8e419ef9c96137a6e6da7e943d25a08412 # v1.0.292
         env:
           FACTORY_ROLE: reviewer
           GH_TOKEN: ${{ steps.app.outputs.token }}
@@ -169,7 +169,7 @@ jobs:
           fi
           gh pr comment "$PR" --repo "$GITHUB_REPOSITORY" --body-file "$OUT"
       - id: reviewer
-        uses: anthropics/claude-code-action@b316733c35db57a22f891345e735bf74e2ed4ac8 # v1.0.291
+        uses: anthropics/claude-code-action@9f8ede8e419ef9c96137a6e6da7e943d25a08412 # v1.0.292
         env:
           FACTORY_ROLE: reviewer
           GH_TOKEN: ${{ steps.app.outputs.token }}   # lets the reviewer read threads and reply
