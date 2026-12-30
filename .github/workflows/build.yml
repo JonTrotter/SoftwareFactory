@@ -68,7 +68,7 @@ jobs:
           [ -n "$dir" ] || { echo "::error::No approved change folder for $id on the default branch"; exit 1; }
           echo "id=$id" >> "$GITHUB_OUTPUT"; echo "dir=$dir" >> "$GITHUB_OUTPUT"
       - id: app
-        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         with:
           app-id: ${{ secrets.BUILDER_APP_ID }}
           private-key: ${{ secrets.BUILDER_APP_PRIVATE_KEY }}
@@ -78,7 +78,7 @@ jobs:
       # The factory marketplace is private and claude-code-action's clone has no credentials,
       # so check it out at the pinned ref with a read-only token and load the plugins locally.
       - id: factory-token
-        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         with:
           app-id: ${{ secrets.BUILDER_APP_ID }}
           private-key: ${{ secrets.BUILDER_APP_PRIVATE_KEY }}
@@ -101,7 +101,7 @@ jobs:
           SLUG: ${{ steps.app.outputs.app-slug }}
         run: echo "id=$(gh api "users/${SLUG}%5Bbot%5D" --jq .id)" >> "$GITHUB_OUTPUT"
       - id: builder
-        uses: anthropics/claude-code-action@b316733c35db57a22f891345e735bf74e2ed4ac8 # v1.0.291
+        uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23 # v1.0.298
         env:
           FACTORY_ROLE: builder   # turns on the gated-path guard hook
         with:
